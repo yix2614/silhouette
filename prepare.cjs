@@ -44,12 +44,15 @@ async function prepare(){
       await Promise.all([...document.images].map(img=>img.decode()))
       const out={}
       const {capture,simplify,estimate,probeContent}=window.geometry
-      const base=[220,250,279,280,304,340,390,460]
+      // At 590px the single column spans 542px (24px gutters). Include
+      // intermediate samples for width caps that do not change line count.
+      const base=[220,250,279,280,304,340,390,460,542]
+      const stepWidths=Array.from({length:Math.ceil((base.at(-1)-base[0])/8)},(_,i)=>base[0]+8*i)
       const cards=[...document.querySelectorAll('.stage .pair')].map(el=>{
         const root=el.querySelector('.actual')
         const labels=[...root.querySelectorAll('*')].filter(node=>
           !node.closest('svg,select')&&[...node.childNodes].some(n=>n.nodeType===3&&n.data.trim()))
-        return {el,root,gap:parseFloat(getComputedStyle(el).columnGap),sizes:new Set(base),watch:[root,...labels]}
+        return {el,root,gap:parseFloat(getComputedStyle(el).columnGap),sizes:new Set([...base,...stepWidths]),watch:[root,...labels]}
       })
       for(const rule of plan){
         if(!cards.some(c=>c.root.querySelector(rule.selector)))throw Error('Unmatched silhouette selector '+rule.selector)

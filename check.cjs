@@ -165,6 +165,40 @@ const take=async(name)=>{
  fs.writeFileSync(out+name+'.txt',await p.locator('body').ariaSnapshot())
 }
 await p.evaluate(()=>document.fonts.ready)
+// Check real viewport transitions before loadExample forces a fixed card width.
+async function auditLayout(page,width){
+  await page.setViewportSize({width,height:840})
+  await page.waitForSelector('.stage .ghost .bone')
+  return page.evaluate(async()=>{
+    await document.fonts.ready
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    return [...document.querySelectorAll('.stage')].map(stage=>{
+      const ghost=stage.querySelector('.ghost')
+      const origin=ghost.getBoundingClientRect()
+      const boxes=[...ghost.querySelectorAll('.measured-part')].map(node=>{
+        const r=node.getBoundingClientRect()
+        return [r.left-origin.left,r.top-origin.top,r.width,r.height]
+      })
+      return {id:stage.id,boxes}
+    })
+  })
+}
+const livePage=await browser.newPage({reducedMotion:'reduce'})
+await livePage.goto(base+'/?source=live')
+for(const width of [320,375,590,591,1280]){
+  const [preset,live]=await Promise.all([auditLayout(p,width),auditLayout(livePage,width)])
+  if(preset.length!==13||live.length!==13)throw Error('Missing example at '+width)
+  for(const [i,{id,boxes}] of preset.entries()){
+    const expected=live[i]
+    if(id!==expected.id||!boxes.length||boxes.length!==expected.boxes.length)throw Error('Shape count '+id+' at '+width)
+    boxes.forEach((box,j)=>{
+      if(box.some((value,k)=>Math.abs(value-expected.boxes[j][k])>1))
+        throw Error('Template drift '+id+' at '+width+' shape '+j+' '+box+' vs '+expected.boxes[j])
+    })
+  }
+}
+await livePage.close()
+console.log('Template and live geometry matched at 5 viewports')
 async function loadExample(live,long=false){
   const params=new URLSearchParams()
   if(live)params.set('source','live')
@@ -363,7 +397,32 @@ await take('inspect')
 await p.keyboard.press('Escape')
 await p.getByRole('button',{name:'Switch to dark mode'}).click()
 await take('dark')
+const themeSnapshot=()=>p.evaluate(()=>{
+  const surface=selector=>getComputedStyle(document.querySelector(selector)).backgroundColor
+  return {
+    stage:surface('.show-slide'),card:surface('.show-slide .panel'),
+    art:[...document.querySelectorAll('.stage .product-art')].map(el=>getComputedStyle(el).backgroundImage),
+    bookmark:surface('.stage .bookmark'),cta:surface('.stage .cta button')
+  }
+})
+async function checkSweep(){
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  const invalid=await p.locator('.stage .ghost').evaluateAll(nodes=>nodes.filter(node=>
+    getComputedStyle(node,'::after').content!=='none'||
+    !node.querySelector('.bone')||
+    [...node.querySelectorAll('.bone')].some(b=>getComputedStyle(b).animationName!=='bone-shine')
+  ).map(node=>node.closest('.stage').id))
+  await p.emulateMedia({reducedMotion:'reduce'})
+  if(invalid.length)throw Error('Expected shape-only shimmer on '+invalid)
+}
+await checkSweep()
+const dark=await themeSnapshot()
+if(dark.stage===dark.card||dark.art.length!==6)throw Error('Dark surfaces or product artwork missing')
 await p.getByRole('button',{name:'Switch to light mode'}).click()
+await p.waitForSelector('html[data-theme=light]:not([data-theme-sweeping])',{state:'attached'})
+await checkSweep()
+const light=await themeSnapshot()
+if(dark.art.some((bg,i)=>bg===light.art[i])||dark.bookmark===light.bookmark||dark.cta===light.cta)throw Error('Example colors did not follow theme')
 
 for(const width of [390,320,590,591,640,720,721,768,960,961,1000,1024,1280,1440,1920]){
   await p.setViewportSize({width,height:840})
@@ -372,8 +431,13 @@ for(const width of [390,320,590,591,640,720,721,768,960,961,1000,1024,1280,1440,
   if(extra)throw Error('Overflow at '+width)
   if(!await p.evaluate(()=>{
     const guide=document.querySelector('#text-sizing').getBoundingClientRect()
-    const sections=document.querySelectorAll('#examples,.tools,.stage .pair,.lab>footer')
-    return sections.length===16&&[...sections].every(el=>{
+    const sections=[...document.querySelectorAll('#examples,.tools,.stage .pair')]
+    const footer=document.querySelector('.lab>footer')
+    const mobile=matchMedia('(max-width:960px)').matches
+    if(sections.length!==15||Boolean(footer.offsetWidth)!==mobile)return false
+    if(mobile)sections.push(footer)
+    else if(!document.querySelector('.contents .design-credit')?.offsetWidth)return false
+    return sections.every(el=>{
       const box=el.getBoundingClientRect()
       return box.left===guide.left&&box.right===guide.right
     })
@@ -424,7 +488,7 @@ await p.emulateMedia({reducedMotion:'no-preference'})
   const diffs=[],initial=new Map()
   for(const long of [false,true]){
     await loadExample(false,long)
-    for(const width of [220,229,230,235,238,239,240,260,279,280,291,292,304,317,318,319,330,335,336,340,390,393,394,395,420,460]){
+    for(const width of [220,229,230,235,238,239,240,260,279,280,291,292,304,317,318,319,330,335,336,340,390,393,394,395,420,460,480,512,541,542]){
     await p.evaluate(w=>document.body.style.setProperty('--test-width',w+'px'),width)
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
       const state=await p.evaluate(()=>Array.from(document.querySelectorAll('.stage .pair'),el=>{
@@ -506,9 +570,9 @@ for(const reduce of [false,true]){
  await p.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'})
  for(const animation of ['Shimmer','Pulse','Wave','Still']){
    await p.locator('.tools [aria-label="Animation"]').selectOption(animation)
-   const name=await p.evaluate(a=>a!=='Shimmer'?getComputedStyle(document.querySelector('.ghost .bone')).animationName:
-     getComputedStyle(document.querySelector('.ghost'),'::after').animationName,animation)
-   if((name==='none')!==(reduce||animation==='Still'))throw Error('Motion preference ignored '+animation)
+   const expected=reduce||animation==='Still'?'none':animation==='Shimmer'?'bone-shine':animation.toLowerCase()
+   const names=await p.locator('.stage .ghost .bone').evaluateAll(nodes=>[...new Set(nodes.map(n=>getComputedStyle(n).animationName))])
+   if(names.length!==1||names[0]!==expected)throw Error('Motion preference ignored '+animation+' '+names)
  }
  await p.locator('.tools [aria-label="Animation"]').selectOption('Pulse')
  for(const long of [false,true]){

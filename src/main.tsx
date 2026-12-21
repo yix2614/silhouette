@@ -1,14 +1,11 @@
 import {CaretLeftIcon} from '@phosphor-icons/react/dist/icons/CaretLeft'
 import {CaretRightIcon} from '@phosphor-icons/react/dist/icons/CaretRight'
-import {PauseIcon} from '@phosphor-icons/react/dist/icons/Pause'
-import {PlayIcon} from '@phosphor-icons/react/dist/icons/Play'
 import {CopyIcon} from '@phosphor-icons/react/dist/icons/Copy'
 import {CheckIcon} from '@phosphor-icons/react/dist/icons/Check'
 import {createRoot} from 'react-dom/client'
 import {memo,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {MotionConfig} from 'motion/react'
 import {RowsIcon} from '@phosphor-icons/react/dist/icons/Rows'
-import {ArrowsOutSimpleIcon} from '@phosphor-icons/react/dist/icons/ArrowsOutSimple'
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/icons/ArrowClockwise'
 import {XIcon} from '@phosphor-icons/react/dist/icons/X'
 import {CaretDownIcon} from '@phosphor-icons/react/dist/icons/CaretDown'
@@ -81,6 +78,12 @@ const chapters=[
   ['grouping','Icons & surfaces'],['text-sizing','Text sizing'],['examples','Examples']
 ] as const
 
+function DesignCredit(){
+  return <div className="design-credit">
+    <span>Layout inspiration by</span> <a href="https://x.com/nomandsign">Noman</a> · <a href="https://glimm.dev/">glimm</a>
+  </div>
+}
+
 function Contents(){
   const [active,setActive]=useState('playground')
   useEffect(()=>{
@@ -105,6 +108,7 @@ function Contents(){
     <div className="index-links">
       {chapters.map(([id,title])=><a key={id} href={'#'+id} aria-current={active===id?'location':undefined}>{title}</a>)}
     </div>
+    <DesignCredit/>
   </nav>
 }
 
@@ -121,10 +125,14 @@ function Stage({kind,open,measured,loading}:Preview&{loading:boolean,kind:Sample
     <header className="section-head">
       <h2><a href={'#'+anchor(kind)}>{kind}</a></h2>
       <div className="actions">
-        <Button size="sm" className="preview-trigger" variant="ghost" onClick={replay} title="Preview loading transition" aria-label={'Reveal '+kind}>
+        <Button size="sm" className="lab-control preview-trigger" variant="ghost" onClick={replay} title="Preview loading transition" aria-label={'Reveal '+kind}>
           <ArrowClockwiseIcon size={16}/><span className="action-text">Preview</span>
         </Button>
-        <Button size="sm" variant="ghost" className="inspect" onClick={open} title="Inspect alignment" aria-label={'Inspect '+kind}><ArrowsOutSimpleIcon size={17}/></Button>
+        <Button size="sm" variant="ghost" className="lab-control icon-only inspect" onClick={open} title="Expand" aria-label={'Inspect '+kind}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8.5 2.5h5v5m-11 1v5h5"/>
+          </svg>
+        </Button>
       </div>
     </header>
     <Pair measured={measured} kind={kind} show={show} loading={loading}/>
@@ -148,7 +156,7 @@ function Inspector({kind,close,initialMeasured}:{initialMeasured:boolean,kind:Sa
   return <dialog ref={dialog} aria-labelledby="inspector-name" onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
     <section className="inspector">
       <div className="row"><h2 className="fill" id="inspector-name">{kind}</h2>
-        <Button size="sm" variant="ghost" aria-label="Close inspector" onClick={close}><XIcon size={17}/></Button>
+        <Button size="sm" variant="ghost" className="lab-control icon-only" aria-label="Close inspector" onClick={close}><XIcon size={16}/></Button>
       </div>
       <WidthSwitch measured={measured} setMeasured={setMeasured}/>
       <div className="viewport">
@@ -172,7 +180,8 @@ const Examples=memo(function Examples({measured,loading}:Preview&{loading:boolea
   </section>
 })
 
-const motions=['Pulse','Shimmer','Wave','Still']
+const defaultMotion='Shimmer'
+const motions=[defaultMotion,'Pulse','Wave','Still']
 function PreviewMotion({value,onChange}:{value:string,onChange:(name:string)=>void}){
   const [open,setOpen]=useState(false)
   const root=useRef<HTMLDivElement>(null)
@@ -231,6 +240,7 @@ const slides:Sample[]=['Blog post','Product card','Profile']
 function Showcase(){
   const [index,select]=useState(0)
   const [paused,pause]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const resumeTimer=useRef(0)
   const [loading,show]=useState(false)
   const start=useRef(0)
   const root=useRef<HTMLDivElement>(null)
@@ -238,17 +248,31 @@ function Showcase(){
   useEffect(()=>{
     const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting))
     observer.observe(root.current!)
-    return ()=>observer.disconnect()
+    return ()=>{
+      observer.disconnect()
+      window.clearTimeout(resumeTimer.current)
+    }
   },[])
-  function move(step:number){
-    select(i=>(i+step+slides.length)%slides.length)
-    show(false)
+  function pauseBriefly(){
+    window.clearTimeout(resumeTimer.current)
+    pause(true)
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      resumeTimer.current=window.setTimeout(()=>pause(false),3000)
+    }
   }
-  useEffect(()=>{
-    if(paused||!visible)return
-    const timer=setTimeout(()=>{if(loading)show(false);else{move(1);show(true)}},loading?1600:3600)
-    return ()=>clearTimeout(timer)
-  },[index,paused,loading,visible])
+  function toggleView(){
+    pauseBriefly()
+    show(value=>!value)
+  }
+  function move(step:number,playImmediately=false){
+    const restart=playImmediately&&(!paused||!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if(playImmediately){
+      window.clearTimeout(resumeTimer.current)
+      if(restart)pause(false)
+    }else pauseBriefly()
+    select(i=>(i+step+slides.length)%slides.length)
+    show(restart)
+  }
   return <div className="showcase" ref={root} role="region" aria-label="Loading examples" aria-roledescription="carousel">
     <div className="show-window" onTouchStart={e=>start.current=e.touches[0].clientX}
       onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>50)move(dx<0?1:-1)}}>
@@ -256,17 +280,30 @@ function Showcase(){
         style={{'--position':(i-index+4)%3-1} as CSSProperties}>
         <div className="show-ui sample" data-loading={i===index&&loading}>
           <div><ExampleSession><Example kind={kind} long={false}/></ExampleSession></div>
-          <div><TemplateSilhouette kind={kind} lastLine={lastLine}/></div>
+          <div className="show-bones"><TemplateSilhouette kind={kind} lastLine={lastLine}/></div>
         </div>
       </div>)}
+      <button className="show-toggle" aria-label={slides[index]+(loading?' · Show UI':' · Show skeleton')} onClick={toggleView}/>
     </div>
     <div className="show-controls">
-      <button aria-label="Previous example" onClick={()=>move(-1)}><CaretLeftIcon/></button>
-      <button aria-label="Next example" onClick={()=>move(1)}><CaretRightIcon/></button>
-      <button className="show-caption" onClick={()=>{pause(true);show(!loading)}}>{slides[index]} · {loading?'Show original':'Show silhouette'}</button>
-      <button aria-label={paused?'Play examples':'Pause examples'} onClick={()=>pause(!paused)}>
-        {paused?<PlayIcon weight="fill"/>:<PauseIcon weight="fill"/>}
-      </button>
+      <button className="lab-control icon-only" aria-label="Previous example" onClick={()=>move(-1,true)}><CaretLeftIcon/></button>
+      <button className="lab-control icon-only" aria-label="Next example" onClick={()=>move(1,true)}><CaretRightIcon/></button>
+      <div className="show-progress" role="group" aria-label="Select example" data-playing={visible&&!paused}>
+        {slides.map((name,i)=><button key={name} aria-label={i===index?name+(paused?' · Play examples':' · Pause examples'):name}
+          title={i===index?(paused?'Play examples':'Pause examples'):name} aria-current={i===index?'true':undefined}
+          onClick={()=>{
+            if(i!==index)move(i-index)
+            else if(!paused)pauseBriefly()
+            else{window.clearTimeout(resumeTimer.current);pause(false)}
+          }}>
+          <span>{i===index&&<i key={loading?'loading':'original'} data-loading={loading}
+            onAnimationEnd={()=>{
+              if(loading)show(false)
+              else{select(i=>(i+1)%slides.length);show(true)}
+            }}/>}</span>
+        </button>)}
+      </div>
+      <button className="lab-control show-view" onClick={toggleView}>{loading?'Show UI':'Show skeleton'}</button>
     </div>
   </div>
 }
@@ -305,7 +342,7 @@ function Prompt({children:prompt}:{children:string}){
   }
   return <div className="agent-prompt">
     <p ref={text}>{prompt}</p>
-    <button type="button" onClick={copy} aria-label={copied?'Copied':'Copy prompt'} title={copied?'Copied':'Copy prompt'}>
+    <button className="lab-control icon-only" type="button" onClick={copy} aria-label={copied?'Copied':'Copy prompt'} title={copied?'Copied':'Copy prompt'}>
       {copied?<CheckIcon size={16}/>:<CopyIcon size={16}/>}
     </button>
   </div>
@@ -382,7 +419,7 @@ function Guide(){
 function Gallery(){
   const [loading,setLoading]=useState(pinned&&params.get('silhouette')!=='0')
   const [measured,setMeasured]=useState(params.get('width')==='measured'||(!params.has('width')&&params.get('content')==='static'))
-  const [motion,motionTo]=useState(()=>motions.find(m=>m.toLowerCase()===params.get('animation'))??'Pulse')
+  const [motion,motionTo]=useState(()=>motions.find(m=>m.toLowerCase()===params.get('animation'))??defaultMotion)
   const speed=setting('speed',.5,2,.1,1)
   const intensity=setting('intensity',10,90,5,40)
   useEffect(()=>{
@@ -395,14 +432,14 @@ function Gallery(){
     url.searchParams.delete('content')
     url.searchParams.delete('layers')
     sync('width',measured?'measured':'estimated','estimated')
-    sync('animation',motion.toLowerCase(),'pulse')
+    sync('animation',motion.toLowerCase(),defaultMotion.toLowerCase())
     sync('speed',String(speed),'1')
     sync('intensity',String(intensity),'40')
     if(pinned)url.search=url.search.replace(/([?&]silhouette)=(?=&|$)/,'$1')
     if(url.href!==location.href)history.replaceState(history.state,'',url)
   },[loading,motion,speed,intensity,measured])
   const animation=<label className="motion">
-        <select aria-label="Animation" value={motion} onChange={e=>motionTo(e.target.value)}>
+        <select className="lab-control" aria-label="Animation" value={motion} onChange={e=>motionTo(e.target.value)}>
           {motions.map(m=><option key={m}>{m}</option>)}
         </select>
         <CaretDownIcon size={13}/>
@@ -437,7 +474,7 @@ function App(){
       </header>}
       {!design&&<Contents/>}
       {design?<DesignSystem theme={theme}/>:<Gallery/>}
-      <footer><a href="https://github.com/yix2614/glossary">Prompt Glossary</a> · <a href="https://boneyard.vercel.app/try-it">Boneyard examples</a></footer>
+      {!design&&<footer><DesignCredit/></footer>}
       <ThemeToggle theme={theme} onChange={setTheme}/>
     </div>
   </MotionConfig>
