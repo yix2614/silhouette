@@ -1,0 +1,27 @@
+{
+  "name": "silhouette",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "templates": "node prepare.cjs",
+    "generate": "node generate.cjs",
+    "test": "node check.cjs",
+    "dev": "vite --host 127.0.0.1 --port 47120 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 47120 --strictPort",
+    "analyze": "node tools/validate-plan.cjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "geist": "1.7.0",
+    "motion": "12.29.2",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.10",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3",
+    "vite": "5.4.21"
+  }
+}

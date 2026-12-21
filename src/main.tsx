@@ -1,0 +1,402 @@
+import {CaretLeftIcon} from '@phosphor-icons/react/dist/icons/CaretLeft'
+import {CaretRightIcon} from '@phosphor-icons/react/dist/icons/CaretRight'
+import {PauseIcon} from '@phosphor-icons/react/dist/icons/Pause'
+import {PlayIcon} from '@phosphor-icons/react/dist/icons/Play'
+import {CopyIcon} from '@phosphor-icons/react/dist/icons/Copy'
+import {CheckIcon} from '@phosphor-icons/react/dist/icons/Check'
+import {createRoot} from 'react-dom/client'
+import {memo,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
+import {MotionConfig} from 'motion/react'
+import {RowsIcon} from '@phosphor-icons/react/dist/icons/Rows'
+import {ArrowsOutSimpleIcon} from '@phosphor-icons/react/dist/icons/ArrowsOutSimple'
+import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/icons/ArrowClockwise'
+import {XIcon} from '@phosphor-icons/react/dist/icons/X'
+import {CaretDownIcon} from '@phosphor-icons/react/dist/icons/CaretDown'
+import {Button} from './arc/button/button'
+import {ElasticSlider} from './arc/elastic-slider/elastic-slider'
+import {applyTheme,getSavedTheme,ThemeToggle} from './theme'
+import {DesignSystem} from './design-system'
+import {Example,samples,type Sample} from './examples'
+import {ExampleSession} from './example-state'
+import {TemplateSilhouette,layoutFor} from './template'
+import {AutoSilhouette} from './silhouette'
+import './tokens.css'
+import './glossary.css'
+import './styles.css'
+
+const lastLine=40
+
+type Preview={measured:boolean}
+function WidthSwitch({measured,setMeasured}:Preview&{setMeasured:(v:boolean)=>void}){
+  return <div role="group" aria-label="Text width" className="content-switch">
+    <button type="button" aria-pressed={!measured} onClick={()=>setMeasured(false)}
+      title="Estimate widths by role, including labels awaiting translation">Estimated</button>
+    <button type="button" aria-pressed={measured} onClick={()=>setMeasured(true)}
+      title="Measure the current text, including wrapped lines">Measured</button>
+  </div>
+}
+
+type PairProps=Preview&{kind:Sample,opacity?:number,show?:boolean,inspect?:boolean,loading?:boolean}
+function Pair({kind,measured,opacity=1,show=false,inspect=false,loading=false}:PairProps){
+  const live=measured||livePreview
+  const root=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
+  const [stats,update]=useState('')
+  useLayoutEffect(()=>{
+    if(!inspect)return
+    const real=root.current!,placeholder=ghost.current!
+    function read(){
+      const delta=Math.abs(real.getBoundingClientRect().height-placeholder.getBoundingClientRect().height)
+      const count=Array.from(placeholder.querySelectorAll('.bone')).filter(el=>el.getBoundingClientRect().width>0).length
+      update(count+' shapes · '+Number(delta.toFixed(1))+' px height difference')
+    }
+    const ro=new ResizeObserver(read)
+    ro.observe(real);ro.observe(placeholder)
+    const mo=new MutationObserver(read)
+    mo.observe(placeholder,{childList:true,subtree:true,attributes:true})
+    read()
+    return ()=>{ro.disconnect();mo.disconnect()}
+  },[inspect])
+  const content=<Example kind={kind} long={long}/>
+  return <>
+    <div className={'pair'+(inspect?' overlay':'')} data-sample={kind}>
+      <div ref={root} className="sample actual" aria-busy={loading||undefined} inert={inspect||loading} aria-label={kind}>{content}</div>
+      <div ref={ghost} className="sample ghost" aria-hidden="true" inert style={{opacity:show?0:opacity}}>
+        {live?<AutoSilhouette measured={measured} source={root} lastLine={lastLine}/>:
+          <TemplateSilhouette kind={kind} lastLine={lastLine}/>}
+      </div>
+      {loading&&<div className="sample ghost in-place" aria-hidden="true" inert>
+        <AutoSilhouette measured={measured} source={root} lastLine={lastLine}/>
+      </div>}
+      {show&&<div className="sample reveal" aria-hidden="true" inert>{content}</div>}
+    </div>
+    {inspect&&<div className="stats">{stats}</div>}
+  </>
+}
+
+const anchor=(kind:Sample)=>kind.toLowerCase().replaceAll(' ','-')
+
+const chapters=[
+  ['playground','Introduction'],['agent-skill','Agent skill'],['quick-start','Quick start'],
+  ['how-it-works','How it works'],
+  ['grouping','Icons & surfaces'],['text-sizing','Text sizing'],['examples','Examples']
+] as const
+
+function Contents(){
+  const [active,setActive]=useState('playground')
+  useEffect(()=>{
+    const sections=chapters.map(([id])=>document.getElementById(id)!)
+    function track(){
+      const atEnd=window.scrollY+innerHeight>=document.documentElement.scrollHeight-3
+      const current=sections.filter(el=>el.getBoundingClientRect().top<=Math.min(185,innerHeight*.3)).at(-1)
+      setActive(atEnd?sections.at(-1)!.id:current?.id??'playground')
+    }
+    const target=document.getElementById(location.hash.slice(1))
+    if(target)document.fonts.ready.then(()=>target.scrollIntoView({behavior:'instant'}))
+    track()
+    window.addEventListener('scroll',track,{passive:true})
+    window.addEventListener('resize',track)
+    return ()=>{
+      window.removeEventListener('scroll',track)
+      window.removeEventListener('resize',track)
+    }
+  },[])
+
+  return <nav className="contents" aria-label="On this page">
+    <div className="index-links">
+      {chapters.map(([id,title])=><a key={id} href={'#'+id} aria-current={active===id?'location':undefined}>{title}</a>)}
+    </div>
+  </nav>
+}
+
+function Stage({kind,open,measured,loading}:Preview&{loading:boolean,kind:Sample,open:()=>void}){
+  const [show,setShow]=useState(false)
+  const timer=useRef(0)
+  useEffect(()=>()=>clearTimeout(timer.current),[])
+  function replay(){
+    clearTimeout(timer.current)
+    setShow(true)
+    timer.current=window.setTimeout(()=>setShow(false),1450)
+  }
+  return <article className="stage" id={anchor(kind)}>
+    <header className="section-head">
+      <h2><a href={'#'+anchor(kind)}>{kind}</a></h2>
+      <div className="actions">
+        <Button size="sm" className="preview-trigger" variant="ghost" onClick={replay} title="Preview loading transition" aria-label={'Reveal '+kind}>
+          <ArrowClockwiseIcon size={16}/><span className="action-text">Preview</span>
+        </Button>
+        <Button size="sm" variant="ghost" className="inspect" onClick={open} title="Inspect alignment" aria-label={'Inspect '+kind}><ArrowsOutSimpleIcon size={17}/></Button>
+      </div>
+    </header>
+    <Pair measured={measured} kind={kind} show={show} loading={loading}/>
+  </article>
+}
+
+function Inspector({kind,close,initialMeasured}:{initialMeasured:boolean,kind:Sample,close:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  const [opacity,blend]=useState(55)
+  const [measured,setMeasured]=useState(initialMeasured)
+  const [width,resize]=useState(304)
+  const [max,setMax]=useState(460)
+  useLayoutEffect(()=>{
+    const el=dialog.current!
+    el.showModal()
+    const sync=()=>setMax(Math.min(460,el.querySelector('.viewport')!.clientWidth-24))
+    sync()
+    const ro=new ResizeObserver(sync);ro.observe(el)
+    return ()=>{ro.disconnect();el.close()}
+  },[])
+  return <dialog ref={dialog} aria-labelledby="inspector-name" onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
+    <section className="inspector">
+      <div className="row"><h2 className="fill" id="inspector-name">{kind}</h2>
+        <Button size="sm" variant="ghost" aria-label="Close inspector" onClick={close}><XIcon size={17}/></Button>
+      </div>
+      <WidthSwitch measured={measured} setMeasured={setMeasured}/>
+      <div className="viewport">
+        <div className="test-width" style={{width:Math.min(width,max)}}>
+          <Pair measured={measured} kind={kind} opacity={opacity/100} inspect/>
+        </div>
+      </div>
+      <ElasticSlider label="Width" value={Math.min(width,max)} min={Math.min(220,max-1)} max={max} onValueChange={resize} format={v=>v+' px'}/>
+      <ElasticSlider label="Silhouette opacity" value={opacity} onValueChange={blend} format={v=>v+'%'}/>
+    </section>
+  </dialog>
+}
+
+const Examples=memo(function Examples({measured,loading}:Preview&{loading:boolean}){
+  const [selected,select]=useState<Sample>()
+  return <section className="examples" aria-label="UI examples">
+    {samples.map(kind=><ExampleSession key={kind}>
+      <Stage loading={loading} measured={measured} kind={kind} open={()=>select(kind)}/>
+      {selected===kind&&<Inspector initialMeasured={measured} kind={kind} close={()=>select(undefined)}/>}
+    </ExampleSession>)}
+  </section>
+})
+
+const motions=['Pulse','Shimmer','Wave','Still']
+const params=new URLSearchParams(location.search)
+// Optional development fixtures. Normal previews select geometry by width mode.
+const pinned=import.meta.env.DEV && params.has('silhouette') && ['','0','1'].includes(params.get('silhouette')!)
+const livePreview=params.get('source')==='live'
+const long=params.get('text')==='long'
+function setting(key:string,min:number,max:number,step:number,fallback:number){
+  const n=Number(params.get(key))
+  return n>=min&&n<=max?Number((Math.round(n/step)*step).toFixed(1)):fallback
+}
+
+const slides:Sample[]=['Blog post','Product card','Profile']
+function Showcase(){
+  const [index,select]=useState(0)
+  const [paused,pause]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [loading,show]=useState(false)
+  const start=useRef(0)
+  const root=useRef<HTMLDivElement>(null)
+  const [visible,setVisible]=useState(false)
+  useEffect(()=>{
+    const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting))
+    observer.observe(root.current!)
+    return ()=>observer.disconnect()
+  },[])
+  function move(step:number){
+    select(i=>(i+step+slides.length)%slides.length)
+    show(false)
+  }
+  useEffect(()=>{
+    if(paused||!visible)return
+    const timer=setTimeout(()=>{if(loading)show(false);else{move(1);show(true)}},loading?1600:3600)
+    return ()=>clearTimeout(timer)
+  },[index,paused,loading,visible])
+  return <div className="showcase" ref={root} role="region" aria-label="Loading examples" aria-roledescription="carousel">
+    <div className="show-window" onTouchStart={e=>start.current=e.touches[0].clientX}
+      onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>50)move(dx<0?1:-1)}}>
+      {slides.map((kind,i)=><div key={kind} className="show-slide" inert
+        style={{'--position':(i-index+4)%3-1} as CSSProperties}>
+        <div className="show-ui sample" data-loading={i===index&&loading}>
+          <div><ExampleSession><Example kind={kind} long={false}/></ExampleSession></div>
+          <div><TemplateSilhouette kind={kind} lastLine={lastLine}/></div>
+        </div>
+      </div>)}
+    </div>
+    <div className="show-controls">
+      <button aria-label="Previous example" onClick={()=>move(-1)}><CaretLeftIcon/></button>
+      <button aria-label="Next example" onClick={()=>move(1)}><CaretRightIcon/></button>
+      <button className="show-caption" onClick={()=>{pause(true);show(!loading)}}>{slides[index]} · {loading?'Show original':'Show silhouette'}</button>
+      <button aria-label={paused?'Play examples':'Pause examples'} onClick={()=>pause(!paused)}>
+        {paused?<PlayIcon weight="fill"/>:<PauseIcon weight="fill"/>}
+      </button>
+    </div>
+  </div>
+}
+
+function SurfaceDemo(){
+  const [muted,setMuted]=useState(true)
+  const [heading]=useState(()=>layoutFor('Project board',304).boxes.find(b=>b.kind==='text'))
+  return <figure className="surface-demo">
+    <div className="surface-strip" data-muted={muted}>
+      <div><i className="lane-dot"/>In progress <span>2</span></div>
+      <div className="surface-result" aria-label="One bar starting at the status dot">
+        {heading&&<i className="bone text" style={{width:heading.width,height:heading.height}}/>}
+      </div>
+    </div>
+    <figcaption>
+      <span>Background</span>
+      <div className="content-switch" role="group" aria-label="Example background">
+        <button aria-pressed={!muted} onClick={()=>setMuted(false)}>Default</button>
+        <button aria-pressed={muted} onClick={()=>setMuted(true)}>Muted</button>
+      </div>
+    </figcaption>
+  </figure>
+}
+
+function Prompt({children:prompt}:{children:string}){
+  const [copied,setCopied]=useState(false)
+  const text=useRef<HTMLParagraphElement>(null)
+  useEffect(()=>{
+    if(!copied)return
+    const timer=setTimeout(()=>setCopied(false),1800)
+    return ()=>clearTimeout(timer)
+  },[copied])
+  async function copy(){
+    try{await navigator.clipboard.writeText(prompt);setCopied(true)}
+    catch{window.getSelection()?.selectAllChildren(text.current!)}
+  }
+  return <div className="agent-prompt">
+    <p ref={text}>{prompt}</p>
+    <button type="button" onClick={copy} aria-label={copied?'Copied':'Copy prompt'} title={copied?'Copied':'Copy prompt'}>
+      {copied?<CheckIcon size={16}/>:<CopyIcon size={16}/>}
+    </button>
+  </div>
+}
+
+function Guide(){
+  const [agent,setAgent]=useState<'claude-code'|'codex'>('claude-code')
+  const claude=agent==='claude-code'
+  const invoke=claude?'/silhouette':'$silhouette'
+  const install='npx skills add yix2614/silhouette --skill silhouette -a '+agent+' -g' 
+  return <>
+    <header className="guide-intro">
+      <Showcase/>
+      <h1>Silhouette</h1>
+      <p>Silhouette helps your coding agent build loading states from the components you already have. It reads your layout, checks which data is missing and keeps the rest of the page visible.</p>
+      <a href="#examples">Explore all {samples.length} examples ↓</a>
+    </header>
+    <section className="chapter" id="agent-skill">
+      <h2><a href="#agent-skill">Agent skill</a></h2>
+      <p>Install once for your coding agent. The skill works across projects and leaves your app untouched until you ask for changes.</p>
+      <div className="content-switch agent-switch" role="group" aria-label="Coding agent">
+        <button aria-pressed={claude} onClick={()=>setAgent('claude-code')}>Claude Code</button>
+        <button aria-pressed={!claude} onClick={()=>setAgent('codex')}>Codex</button>
+      </div>
+      <h3>Run once in your terminal</h3>
+      <Prompt>{install}</Prompt>
+      <small>Requires Node.js 22.20 or later. <a href="https://github.com/yix2614/silhouette">View on GitHub ↗</a></small>
+      <h3>Use it in {claude?'Claude Code':'Codex'}</h3>
+      <p>Open your project, select a component or describe the page, then type <code>{invoke}</code>. If the skill doesn’t appear, start a new session.</p>
+      <Prompt>{invoke+' Add a loading state to this component. Show me the result in place.'}</Prompt>
+      <h3>Example prompts</h3>
+      <ul className="prompt-list">
+        <li>My dashboard loads in stages. Keep the date filter usable while the chart and totals load.</li>
+        <li>Our product titles come from the catalog. Give matching cards consistent placeholders, even when the names vary.</li>
+        <li>Review the checkout on mobile. Can customers still tell where delivery fees and the total will appear?</li>
+      </ul>
+    </section>
+    <section className="chapter" id="quick-start">
+      <h2><a href="#quick-start">Quick start</a></h2>
+      <p>To try Silhouette here, open the <a href="#blog-post">blog post</a> and choose Preview. Expand the example to check how the silhouette fits at different widths.</p>
+      <p>After the agent adds preview support to your app, append <code>?silhouette</code> to the local URL. Use <code>&amp;silhouette</code> if it already has a query string. Switch between Original and Silhouette, or change the animation.</p>
+      {import.meta.env.DEV&&<a className="try-preview" href="?silhouette#blog-post">Open the development preview ↗</a>}
+      <h3>Refine the result</h3>
+      <p>Select a region in the preview and tell the agent what to change. Remove the preview parameter to return to normal loading.</p>
+      <Prompt>Merge this icon with its label. Start the bar where the icon was and keep the price aligned on the right.</Prompt>
+    </section>
+    <section className="chapter" id="how-it-works">
+      <h2><a href="#how-it-works">How it works</a></h2>
+      <p>The <a href="#blog-post">blog post</a> byline becomes a circle and two bars. The name keeps its own line. The date and reading time share the second.</p>
+      <ol className="steps">
+        <li><strong>Read the component.</strong> The agent traces props, API calls and translations to see what can appear immediately. A translated heading can stay visible while its count loads.</li>
+        <li><strong>Measure the layout.</strong> A browser measures the rendered elements at several widths. It records positions, line heights and corner radii. Images contribute only their bounds and shape.</li>
+        <li><strong>Build a reusable template.</strong> The agent decides what to keep, group or omit. The build saves those shapes at different widths so the page can draw them without waiting for data or calling AI.</li>
+      </ol>
+    </section>
+    <section className="chapter" id="grouping">
+      <h2><a href="#grouping">Icons &amp; surfaces</a></h2>
+      <p>In the <a href="#project-board">project board</a>, the dot and the label describe the same status. One bar starts at the dot and covers the gap. The count can wait.</p>
+      <SurfaceDemo/>
+      <p>Switch backgrounds to see how the bar blends with its surface. In the <a href="#notification-list">notification list</a>, each badge anchors two lines, so it keeps its own circle.</p>
+    </section>
+    <section className="chapter" id="text-sizing">
+      <h2><a href="#text-sizing">Text sizing</a></h2>
+      <p>When text is unknown, matching fields share a width. A single title starts at 60% of the available space. Paragraphs fill each line and finish at 40%.</p>
+      <div className="ruler">
+        <div><span>Single line</span><div><i/></div><code>60%</code></div>
+        <div><span>Paragraph</span><div><i/><i/><i/></div><code>100%<br/>100%<br/>40%</code></div>
+      </div>
+      <p>Each bar takes up 72% of the line height and sits in the center. Switch to Measured in the <a href="#examples">examples</a> to compare the estimate with actual text widths.</p>
+    </section>
+  </>
+}
+
+function Gallery(){
+  const [loading,setLoading]=useState(pinned&&params.get('silhouette')!=='0')
+  const [measured,setMeasured]=useState(params.get('width')==='measured'||(!params.has('width')&&params.get('content')==='static'))
+  const [motion,motionTo]=useState(()=>motions.find(m=>m.toLowerCase()===params.get('animation'))??'Pulse')
+  const speed=setting('speed',.5,2,.1,1)
+  const intensity=setting('intensity',10,90,5,40)
+  useEffect(()=>{
+    const url=new URL(location.href)
+    function sync(key:string,value:string,fallback:string){
+      if(value===fallback)url.searchParams.delete(key)
+      else url.searchParams.set(key,value)
+    }
+    if(pinned)url.searchParams.set('silhouette',loading?'':'0')
+    url.searchParams.delete('content')
+    url.searchParams.delete('layers')
+    sync('width',measured?'measured':'estimated','estimated')
+    sync('animation',motion.toLowerCase(),'pulse')
+    sync('speed',String(speed),'1')
+    sync('intensity',String(intensity),'40')
+    if(pinned)url.search=url.search.replace(/([?&]silhouette)=(?=&|$)/,'$1')
+    if(url.href!==location.href)history.replaceState(history.state,'',url)
+  },[loading,motion,speed,intensity,measured])
+  const animation=<label className="motion">
+        <select aria-label="Animation" value={motion} onChange={e=>motionTo(e.target.value)}>
+          {motions.map(m=><option key={m}>{m}</option>)}
+        </select>
+        <CaretDownIcon size={13}/>
+      </label>
+  return <main data-motion={motion}
+    style={{'--speed':speed,'--strength':intensity+'%'} as CSSProperties}>
+    <div className="reading-column"><Guide/></div>
+    <header id="examples" className="chapter">
+      <h2><a href="#examples">Examples</a></h2>
+      <p>Compare {samples.length} interfaces with their loading states. {measured?'Measured uses the text on screen.':'Estimated uses a template before the data arrives.'} Select Preview to reveal the loaded content, or expand a pair to check alignment.</p>
+    </header>
+    <div className="tools">
+      <WidthSwitch measured={measured} setMeasured={setMeasured}/>
+      {!pinned&&animation}
+    </div>
+    <Examples measured={measured} loading={loading}/>
+    {pinned&&<div className="content-switch preview-switch" role="group" aria-label="Preview">
+      <button aria-pressed={!loading} onClick={()=>setLoading(false)}>Original</button>
+      <button aria-pressed={loading} onClick={()=>setLoading(true)}>Silhouette</button>
+      {animation}
+    </div>}
+  </main>
+}
+function App(){
+  const [theme,setTheme]=useState(getSavedTheme)
+  const design=location.pathname.replace(/\/$/,'')==='/design-system'
+  return <MotionConfig reducedMotion="user">
+    <div id="playground" className={design?"shell":"shell lab"}>
+      {design&&<header className="site-header">
+        <a className="brand" href="/"><span className="brand-mark"><RowsIcon size={18} weight="fill"/></span>Silhouette</a>
+        <a className="nav-link" href="/">Back to playground</a>
+      </header>}
+      {!design&&<Contents/>}
+      {design?<DesignSystem theme={theme}/>:<Gallery/>}
+      <footer><a href="https://github.com/yix2614/glossary">Prompt Glossary</a> · <a href="https://boneyard.vercel.app/try-it">Boneyard examples</a></footer>
+      <ThemeToggle theme={theme} onChange={setTheme}/>
+    </div>
+  </MotionConfig>
+}
+applyTheme(getSavedTheme())
+createRoot(document.getElementById('root')!).render(<App/>)

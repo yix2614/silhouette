@@ -1,0 +1,4 @@
+interface:
+  display_name: "Silhouette"
+  short_description: "Read UI code and design loading states"
+  default_prompt: "Use $silhouette to review component hierarchy, group related fields, and generate responsive placeholders."

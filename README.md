@@ -1,0 +1,146 @@
+# Silhouette
+
+Generate responsive placeholder layouts from the UI you already have. The agent reads your components, checks which data is ready and builds loading states in your project.
+
+## Install once
+
+Use Node.js 22.20 or later. Choose your agent and run one command in a terminal. The `-g` flag makes the skill available across projects.
+
+**Claude Code**
+
+```sh
+npx skills add yix2614/silhouette --skill silhouette -a claude-code -g
+```
+
+**Codex**
+
+```sh
+npx skills add yix2614/silhouette --skill silhouette -a codex -g
+```
+
+## Use it
+
+Open your app in your coding agent. In Claude Code type `/silhouette`. In Codex type `$silhouette`. If the skill is missing, start a new session.
+
+- Select a component, then invoke the skill or describe the page in the same message.
+- Try `/silhouette Add loading states to my dashboard. Keep the date filter usable.`
+- After the agent adds development preview support, append `?silhouette` to the local URL, or `&silhouette` after other query parameters. Toggle Original and Silhouette, or change the animation.
+- Ask for edits in the same conversation. Remove the preview parameter to resume normal loading.
+
+Installation only adds [the skill](.agents/skills/silhouette/SKILL.md). You can inspect it before running the installer. No demo checkout is required.
+
+用 [Glossary](https://github.com/yix2614/glossary) 的设计系统和 [Boneyard 的示例类型](https://boneyard.vercel.app/try-it) 做了 13 个界面。骨架逻辑在本项目内实现，不依赖 Boneyard。按钮和滑杆来自原项目的 Arc 组件，设计令牌与主题文件是本地副本。
+
+## Deploy the demo
+
+Import `yix2614/silhouette` into Vercel. Use the repository root, the Vite preset, `npm run build` and output directory `dist`. No environment variables are required. The site includes all 13 examples. The pinned `?silhouette` preview is development-only.
+
+## 运行
+
+独立环境先运行 `npm ci`，再执行 `npm run dev` 打开 [实验页](http://127.0.0.1:47120/)。生产预览用 `npm run build` 和 `npm run preview`，与开发服务共用 47120 端口。
+
+## 预览动效与行高
+
+工具栏可选 Pulse（同步呼吸）、Shimmer（横向扫光）、[Wave（从上往下依次变亮）](http://127.0.0.1:47120/?animation=wave&speed=1.2&intensity=50#notification-list) 和 Still（静态）。选 Still 可停止动画。动画种类会写入网址，旧链接中的速度和强度参数仍可用。开启系统的减少动态效果后，骨架保持静止。对齐检查和导出的 SVG 始终静止。
+
+文字灰条默认高度为行高的 72%，在行框内垂直居中，上下各留 14%。例如通知列表的字号为 13px，行高约 18.2px，灰条约 13.1px。多行文字沿用原来的行距。切换动效只改变显示效果，不重新采集文字。
+
+## 对比估算与实测字宽
+
+工具栏左侧和放大检查窗口都可以切换文字宽度模式。检查窗口继承当前选择，单独调整不会改变主页面。主页面的选择会写入网址。
+
+- [Estimated](http://127.0.0.1:47120/#settings) 默认将 13 个示例中的文案都视为未知长度，包括可能来自语言包的标题。相同组件同一层级使用相同规则。Settings 的三个标题各占文字区域 60%，说明各占 40%。默认直接使用预生成模板。
+- [Measured](http://127.0.0.1:47120/?width=measured#settings) 量取当前文字每一行的实际宽度。保留分组与省略规则，自动读取当前布局，按实际长度显示末行。旧链接中的 content=static 仍可打开此模式。
+
+实验页用灰条对照两种宽度。真实产品里已就绪的文案可直接显示。Starling 等翻译资源的就绪判断写在项目 Skill 中，实验页没有接入翻译服务。
+
+## 加载前能知道什么
+
+[通知列表](http://127.0.0.1:47120/#notification-list) 默认展示预生成的骨架。点展开图标，拖动宽度和透明度查看对齐情况。左侧始终渲染真实组件，方便对照。
+
+开发测试保留以下直达链接，日常预览无需额外选择布局来源。
+
+| 测试入口 | 用途 |
+| --- | --- |
+| [长文案](http://127.0.0.1:47120/?text=long#notification-list) | 检查长文案换行时预生成模板是否保持不变 |
+| [实时布局估宽](http://127.0.0.1:47120/?source=live#notification-list) | 使用当前布局检查估宽和对齐，可与 text=long 组合 |
+| [静态 SVG](http://127.0.0.1:47120/prebuilt.html) | 验证无需 JS 的导出文件，按 304px 样本等比缩放 |
+
+开发期先选八个基础宽度，在 220 至 460px 逐像素检查组件和文字区域的高度，发现突变时自动补测变化前后的布局。可在 0.15px 误差内插值还原的中间样本会被移除，保留断点两侧的样本。模板仅存几何数字和样式标记。动态多行文字的前几行铺满当前文字区域，末行占 40%。合并后的前缀包含在可用宽度内。普通单行 UGC 默认占 60%，具体宽度由 Skill 结合上下文决定。例如通知标题占 60%，摘要占 40%。没有指定规则的字段保留原有布局回退。
+
+随内容收缩的容器在接口返回前没有确定宽度。采样只需要一份正常渲染的 UI。打开[长文案看板](http://127.0.0.1:47120/?text=long#project-board)可用另一套手写文案检查效果。生成模板时使用默认文案。
+
+开发脚本 prepare.cjs 在独立的 Chrome 页面中执行 src/probe.ts。它逐个处理有单段文字的标签、按钮和单行文本，按字素截短或扩写，简单数字则改变位数。每次只替换一个文字节点，读完尺寸即恢复原文。它跳过已标为静态的文字、已合并的同行字段、输入框、可编辑区、混排和已分行的文本。
+
+如果两次测量中元素宽度随文字变化、对齐点稳定、没有改变高度或移动父级和相邻元素，就用两次宽度的均值，并限制向相邻元素扩展的距离。带底色的标签保留内边距，整体画一个形状。换行、影响邻居或无法确定对齐方式时保留原样例布局。合成文案只用于试探布局，无法代表真实用户的长度分布。空列表或尚未挂载的分支仍需要在开发时展示一次。
+
+运行时 TemplateSilhouette 只接收示例名与宽度设置，监听自身宽度，在结构一致的样本之间插值。切换长文案不会重测模板。左侧真实内容、叠加检查的统计和现场扫描都属于实验界面。接入首屏只需渲染 TemplateSilhouette，数据返回后再挂载实际组件。当前模板按示例名打包在一起，应用较大时应按路由分包。
+
+未知的行数、列表项数和字体变化仍会造成高度差。若某一行产品上允许截断，可在真实界面和模板共享行数上限。允许自由换行时，可用有代表性的样例或已汇总的行数分布更新模板。当前仅用本地示例，没有采集用户数据或线上分布。复杂嵌套、绝对定位、自绘图形和有意重叠的图层仍需检查。
+
+## 简化规则
+
+每个案例可通过 Preview 查看加载过渡，也可以点放大图标检查对齐。预览、检查器和原 UI 共享该示例的交互状态。
+
+| 操作 | 判断与结果 |
+| --- | --- |
+| Skip | 跳过隐藏内容、装饰图标等，停止遍历该分支 |
+| Pass | 透明布局层、同色背景、单独圆角或分隔线不画框，继续检查子元素 |
+| Frame | 有完整可见边框、外阴影或明显底色差异时保留容器，继续检查内部 |
+| Merge | 标签、控件、媒体、密集柱状图等合成一个单元，保留必要的文字层级 |
+
+透明度合成后，用 RGB 最大通道差 6 作为底色差异阈值。沿单子节点链，父子表面近似同色、矩形交并比至少 90% 且圆角差不超过 4px 时，将内层边框或阴影并入已有外框。以上是启发式规则。渐变、伪元素和复杂阴影可能需要额外处理。首屏模板以主题色和简化阴影复现容器，静态 SVG 以浅描边表现阴影。
+
+## 用 $silhouette 审阅组件
+
+在本项目的 Codex 会话中输入 `$silhouette 读一下 Profile 和通知列表，检查能合并的字段，更新并验证骨架`。项目技能位于 [.agents/skills/silhouette/SKILL.md](.agents/skills/silhouette/SKILL.md)。
+
+调用 Skill 时，当前 AI 阅读组件源码、数据绑定和布局样式，逐组判断应该合并、保留、省略或区分主次的内容。只分析 UI，图片按外框保留。AI 把选择器、操作、参数和原因写入 [src/silhouette-plan.json](src/silhouette-plan.json)。组件无需添加标记。网页和构建流程均不调用模型，旧的 Swift 分类脚本已退出构建流程。
+
+### 决策怎么写
+
+先确认请求返回之前，哪些文案已经确定。为 `width` 和 `inline` 记录 `source`。
+
+| 来源 | 宽度依据 |
+| --- | --- |
+| `i18n` | 翻译尚未确定的界面标签按角色估宽 |
+| `ugc` | 用户名、帖子等按所在位置和文字层级预估，忽略单条样本的字数 |
+| `data` | 接口指标、价格等同样按槽位预估。同级指标使用相同的比例和字号上限，数值列保持右对齐 |
+
+例如 Dashboard 的演示数字在 JSX 中是常量，但代表未返回的数据。两张指标卡共用可用宽度的 60%，上限 3.2em。城市数值共用右侧槽位的 80%，上限 3.2em。Team access 通过 `shared` 取同组单行字段最窄的可用空间。Project board 在尾部计数或编号已省略时通过 `rowSlot` 按剩余行宽估算阶段名和标签。
+
+先问「去掉它以后，还能不能预判加载完成的页面结构？」再指出哪个保留项接替了它的作用。若省略会隐藏比较列、操作位置或阅读顺序，就保留。不能确定时保留。短、浅、靠右都不能独立证明一个字段可删。
+
+在 `src/silhouette-plan.json` 中，`reason` 解释当前取舍，`reviewIf` 记录需要重新考虑的场景。例如切换配送方式后，商品价格保持原样，总价会改变。两者即使初始值相同，也各自占据一行的金额列。`reviewIf` 供下次审阅使用，网页不会执行其中的文字。
+
+`inline` 合并同一行的短字段，用 `count` 校验子项数，整组按容器的 `ratio` 和可选的 `maxEm` 估宽。同一行发生换行或出现独立控件时，恢复各自的占位。信息层级决定视觉权重，布局层级决定是否保留。姓名、日期各有自己的基线，保留两行，只合并第二行内部的片段。各组件的比例是可调整的设计选择。
+
+### 13 个案例的审阅结果
+
+| 案例 | 当前取舍 | 什么情况下要改 |
+| --- | --- | --- |
+| [Blog post](http://127.0.0.1:47120/#blog-post) | 头像旁保留姓名行和日期行，日期与阅读时长合并。封面已经覆盖收藏按钮的位置 | 署名加入独立操作 |
+| [Notification list](http://127.0.0.1:47120/#notification-list) | 保留圆形、标题和摘要。省略时间与临时悬停背景 | 时间成为主要比较列 |
+| [Order summary](http://127.0.0.1:47120/#order-summary) | 省略件数，商品价和总价各自右对齐。两种配送费和总价各自保留，方便比较 | 订单出现多件商品或逐项折扣 |
+| [Project board](http://127.0.0.1:47120/#project-board) | 隐去编号和泳道计数，紧贴标题的完成按钮与标题合成一条，换行保留。日期和负责人保留在卡片底部 | 编号成为查询主键，或完成按钮移入独立选择列 |
+| [Team access](http://127.0.0.1:47120/#team-access) | 姓名和说明分别等宽，角色列、下拉框、链接开关都保留。链接图标与标签合并 | 图标本身成为操作 |
+| [Product card](http://127.0.0.1:47120/#product-card) | 价格和购买按钮保持独立。标题不占价格区域 | 价格移入购买按钮 |
+| [Profile](http://127.0.0.1:47120/#profile) | 关注与粉丝数共用一条。头像、关注按钮、简介保持独立 | 统计变成独立链接或对比列 |
+| [Social feed](http://127.0.0.1:47120/#social-feed) | 保留作者和时间两行，账号与时间在第二行合并。头像组和计数定位互动区，省略孤立的心形图标 | 互动区扩展成多按钮工具栏 |
+| [Chat thread](http://127.0.0.1:47120/#chat-thread) | 会话头像旁保留姓名与账号时间两行。动态气泡按行宽的 60% 估算，最长 14em，保留发送方向与高度 | 副标题承担在线或输入状态 |
+| [Dashboard](http://127.0.0.1:47120/#dashboard) | 同级指标的标签和数值分别等宽。省略静态日期，保留图表外框和右对齐的城市数值列 | 时间范围可选择或要比较多个时间段 |
+| [Settings](http://127.0.0.1:47120/#settings) | 标题和说明各自等宽，每行保留开关位置 | 某项没有说明或变成分组标题 |
+| [Product grid](http://127.0.0.1:47120/#product-grid) | 商品名和价格各占一行，统一单行宽度比例，避免短名称造成零散小块 | 价格区新增折扣和原价 |
+| [Article](http://127.0.0.1:47120/#article) | 署名保留两行，第二行合并日期与阅读时长。引用与正文分别保留，维持阅读顺序 | 引用改为段内文本 |
+
+程序只对计划指定的分组做几何检查。紧贴标题的小控件可以用 `skip` 和 `align` 合并到文字起点。对于 `inline`，换行、间距超过 16px、独立控件和带底色的标签会阻止同行合并。未指定的文本保留原结构。原有的图片占位、边框检测、不可见元素过滤和几何去重照常工作。
+
+组件结构或用途变化后重新调用 Skill。运行 `npm run analyze` 可检查决策格式，模板生成时还会检查选择器是否匹配。选择器仍能匹配但业务含义已变化时，需要 AI 重新审阅。
+
+## 生成和验证
+
+需要本机 Chrome、Playwright 和正在 47120 端口运行的实验页。若缺少 Playwright，可执行 `npm install --no-save playwright`。改动 UI 后建议先运行开发服务，再依次执行以下命令。
+
+1. `npm run templates` 运行 prepare.cjs，自动采样并更新 src/templates.json。输出的 tested 和 adjusted 分别统计尝试和实际调整宽度的次数，同一个节点在不同宽度下分别计数。若使用生产预览服务，需要重新构建才能读取新模板。
+2. `npm run generate` 输出 public/prebuilt 下的 SVG 与静态索引。发布前重新构建。
+3. `npm test` 检查 13 个示例和短长文案。首屏版在 26 个宽度下检查图片占位尺寸、正常文案高度差、数据独立性及溢出。实测版在 9 个宽度下检查静态实测、40% 末行宽度、两种动态效果偏好、可见行、容器、关键列表内容和重叠。另验证预览和放大检查、标签宽度估算及无 JS 静态预览。报告与检查截图位于系统临时目录的 check-silhouette-47120 文件夹。几何检查无法替代真实网络环境下的 CLS 或性能测试。
