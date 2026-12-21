@@ -22,6 +22,7 @@ async function generate(){
     const cards=await page.locator('.stage .pair').evaluateAll(elements=>elements.map(el=>{
       const ghost=el.querySelector('.ghost')
       const {left,top,width,height}=ghost.getBoundingClientRect()
+      const fill=getComputedStyle(ghost.querySelector('.bone')).backgroundColor
       const shapes=[...ghost.querySelectorAll('.measured-part')].map(s=>{
         const b=s.getBoundingClientRect()
         const radius=getComputedStyle(s).borderTopLeftRadius
@@ -31,7 +32,7 @@ async function generate(){
         return [b.left-left,b.top-top,b.width,b.height,rx,s.matches('.portrait,.stack-item')?2:Number(s.classList.contains('frame')),
           parseFloat(css.borderTopWidth),Number(css.boxShadow!=='none'),css.backgroundColor]
       })
-      return {name:el.dataset.sample,width,height,shapes}
+      return {name:el.dataset.sample,width,height,shapes,fill}
     }))
     if(!cards.length||cards.some(c=>!c.shapes.length||c.width!==width||!c.height))throw Error('Empty or mis-sized card')
     fs.mkdirSync('public/prebuilt',{recursive:true})
@@ -42,9 +43,9 @@ async function generate(){
         let [x,y,w,h,r,frame,border,shadow]=shape.slice(0,8).map(round)
         if(frame===1&&border){x+=.5;y+=.5;w-=1;h-=1;r=Math.max(0,r-.5)}
         const edge=frame===2?' stroke="#fff" stroke-width="3"':frame?' fill="'+shape[8]+'"'+(border||shadow?' stroke="#e9e9e9"':''):''
-        return '<rect'+(frame?' fill-opacity="1"':'')+(frame===2?' fill="#e6e6e6"':'')+edge+' x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"/>'
+        return '<rect'+(frame?' fill-opacity="1"':'')+edge+' x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"/>'
       }).join('\n')
-      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+round(card.height)+'" fill="#161616" fill-opacity="0.11">\n'+rects+'\n</svg>\n'
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+round(card.height)+'" fill="'+card.fill+'">\n'+rects+'\n</svg>\n'
       fs.writeFileSync('public/'+file,svg)
       return '<a href="'+file+'">'+card.name+' ↗<img alt="" width="'+width+'" height="'+round(card.height)+'" src="'+file+'"></a>'
     }).join('\n')

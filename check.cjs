@@ -3,12 +3,105 @@ const {chromium}=require(require.resolve('playwright',{paths:[
 ]}))
 const fs=require('node:fs')
 const plan=require('./tools/validate-plan.cjs')
-const base='http://127.0.0.1:47120'
+const base=process.env.SILHOUETTE_TEST_URL||'http://127.0.0.1:47120'
 const out=require('node:path').join(require('node:os').tmpdir(),'check-silhouette-47120')+'/'
 fs.mkdirSync(out,{recursive:true})
+async function reviewLoading(browser){
+  const page=await browser.newPage({viewport:{width:1280,height:1100}})
+  page.setDefaultTimeout(7000)
+  async function inspect(query){
+    await page.goto(base+'/?animation=still'+query)
+    await page.waitForFunction(()=>document.querySelectorAll('main[data-motion=Still] .stage .ghost .bone').length>60)
+    await page.evaluate(()=>document.fonts.ready)
+    return page.locator('.stage').evaluateAll(stages=>stages.map(stage=>{
+      const root=stage.querySelector('.ghost'),r=root.getBoundingClientRect()
+      return [stage.id,r.height,...[...root.querySelectorAll('.measured-part')].map(el=>{
+        const b=el.getBoundingClientRect()
+        return [el.className,b.x-r.x,b.y-r.y,b.width,b.height,getComputedStyle(el).borderRadius]
+      })]
+    }))
+  }
+  const first=await inspect('')
+  if(first.length!==13||!await page.locator('#social-feed .actual .diptych').count())throw Error('Missing original fixtures')
+  const second=await inspect('&fixture=alternate&text=long')
+  if(!await page.locator('#social-feed .actual details[open] svg').count()||await page.locator('#notification-list .actual .update').count()!==3)throw Error('Alternate fixture not active')
+  if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Estimated changed with fixture')
+  const contract='&source=live&structure=base'
+  const reference=await inspect(contract)
+  if(JSON.stringify(reference)!==JSON.stringify(await inspect(contract+'&fixture=alternate&text=long')))throw Error('Sample changed build inputs')
+  if(await page.locator('.stage .actual :is(.diptych,details,.banner,.tags,.due,.quote,.likes,.message .avatar)').count())throw Error('Optional branch in contract')
+  await inspect('')
+  for(const theme of ['light','dark']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme)
+    const stages=page.locator('.stage .ghost')
+    for(const ghost of await stages.all()){
+      await ghost.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      const shot=await ghost.screenshot({animations:'disabled'})
+      await ghost.evaluate(async(el,png)=>{
+        const image=new Image()
+        image.src='data:image/png;base64,'+png
+        await image.decode()
+        const canvas=document.createElement('canvas')
+        canvas.width=image.width;canvas.height=image.height
+        const ctx=canvas.getContext('2d',{willReadFrequently:true})
+        const token=document.documentElement.dataset.theme==='dark'?'--border-interactive':'--gray-200'
+        ctx.fillStyle=getComputedStyle(el).getPropertyValue(token).trim()
+        ctx.fillRect(0,0,1,1)
+        const expected=ctx.getImageData(0,0,1,1).data.join()
+        ctx.drawImage(image,0,0)
+        const r=el.getBoundingClientRect()
+        const bones=el.querySelectorAll('.bone')
+        if(!bones.length)throw Error('Missing placeholders')
+        for(const node of bones){
+          const b=node.getBoundingClientRect(),s=getComputedStyle(node)
+          const actual=ctx.getImageData(Math.floor(b.x-r.x+b.width/2),Math.floor(b.y-r.y+b.height/2),1,1).data.join()
+          if(actual!==expected||s.opacity!=='1'||s.backgroundImage!=='none'||s.backgroundColor!=='rgb('+expected.split(',').slice(0,3).join(', ')+')')
+            throw Error([el.closest('.stage').id,node.className,s.backgroundColor,actual,expected].join(' / '))
+        }
+      },shot.toString('base64'))
+    }
+  }
+  console.log('13 stable templates, alternate records and Still pixels in both themes passed')
+  const preview=process.env.SILHOUETTE_PREVIEW_URL||base
+  await page.goto(preview+'/?silhouette=0&animation=still')
+  await page.waitForSelector('.stage .ghost .bone')
+  const toolbar=page.locator('.preview-switch')
+  if(!await toolbar.count()&&!process.env.SILHOUETTE_PREVIEW_URL){
+    console.log('Production preview disabled. Set SILHOUETTE_PREVIEW_URL to the dev server for interaction checks.')
+  }else{
+    await toolbar.waitFor()
+    const group=page.locator('.stage .actual [data-preview-actions] button')
+    const bounds=()=>page.locator('.stage').evaluateAll(rows=>rows.map(r=>[r.offsetTop,r.offsetHeight]))
+    for(const width of [1280,375]){
+      await page.setViewportSize({width,height:900})
+      await page.evaluate(()=>document.fonts.ready)
+      await page.waitForTimeout(250)
+      const layout=await bounds()
+      await toolbar.getByText('Silhouette',{exact:true}).click()
+      await page.waitForSelector('.stage .in-place .bone')
+      if(await group.count()!==4||await toolbar.evaluate(el=>getComputedStyle(el).position!=='fixed'))throw Error('Preview controls')
+      for(const target of await group.all()){
+        await target.hover()
+        const before=await target.getAttribute('aria-pressed')
+        if(!await target.evaluate(el=>el.getAttribute('aria-label')&&getComputedStyle(el.querySelector('svg')).opacity==='0'&&getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'))throw Error('Exposed action')
+        if(width===375)await target.press('Enter')
+        else await target.click()
+        if(await target.getAttribute('aria-pressed')===before)throw Error('Lost action')
+      }
+      const state=()=>group.evaluateAll(items=>items.map(el=>el.getAttribute('aria-pressed')).join())
+      const saved=await state()
+      if(JSON.stringify(layout)!==JSON.stringify(await bounds()))throw Error('Layout changed while pinned '+width)
+      await toolbar.getByText('Original',{exact:true}).click()
+      if(saved!==await state()||JSON.stringify(layout)!==JSON.stringify(await bounds()))throw Error('Lost original state')
+    }
+    console.log('Preview actions, layout and state passed')
+  }
+  await page.close()
+}
 async function main(){
 const browser=await chromium.launch({channel:'chrome'})
 try{
+await reviewLoading(browser)
 // No React, long-text toggle, component names or silhouette attributes.
 const fixture=await browser.newPage()
 await fixture.setContent(`<style>
@@ -169,6 +262,10 @@ await p.evaluate(()=>document.fonts.ready)
 async function auditLayout(page,width){
   await page.setViewportSize({width,height:840})
   await page.waitForSelector('.stage .ghost .bone')
+  await page.waitForFunction(()=>[...document.querySelectorAll('.stage')].every(el=>{
+    const frame=el.querySelector('.ghost .measured-part')
+    return frame && frame.getBoundingClientRect().width<=el.querySelector('.ghost').getBoundingClientRect().width+1
+  }))
   return page.evaluate(async()=>{
     await document.fonts.ready
     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
@@ -184,7 +281,7 @@ async function auditLayout(page,width){
   })
 }
 const livePage=await browser.newPage({reducedMotion:'reduce'})
-await livePage.goto(base+'/?source=live')
+await livePage.goto(base+'/?source=live&structure=base')
 for(const width of [320,375,590,591,1280]){
   const [preset,live]=await Promise.all([auditLayout(p,width),auditLayout(livePage,width)])
   if(preset.length!==13||live.length!==13)throw Error('Missing example at '+width)
@@ -199,9 +296,10 @@ for(const width of [320,375,590,591,1280]){
 }
 await livePage.close()
 console.log('Template and live geometry matched at 5 viewports')
-async function loadExample(live,long=false){
+async function loadExample(live,long=false,contract=false){
   const params=new URLSearchParams()
   if(live)params.set('source','live')
+  if(contract)params.set('structure','base')
   if(long)params.set('text','long')
   await p.goto(base+'/?'+params)
   await p.waitForSelector('.stage .ghost .bone')
@@ -214,7 +312,7 @@ await p.goto(base+'/#dashboard')
 await p.waitForSelector('#dashboard .template .bone')
 await p.evaluate(()=>document.fonts.ready)
 async function checkRepeatedWidths(measured){
-  for(const [id,indexes] of [['settings',[[1,3,5],[2,4,6]]],['team-access',[[2,5,7],[3,6,8]]],['dashboard',[[0,2],[1,3]]]]){
+  for(const [id,indexes] of [['settings',[[1,3,5],[2,4,6]]],['team-access',measured?[[2,5,7],[3,6,8]]:[[2,5,8],[3,6,9],[4,7,10]]],['dashboard',[[0,2],[1,3]]]]){
     const widths=await p.locator('#'+id+' .ghost .bone.text').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width))
     for(const indices of indexes){
       const set=indices.map(i=>widths[i])
@@ -281,18 +379,16 @@ for(const [id,count] of [['order-summary',2],['project-board',3],['team-access',
 }
 const tagSizes=async()=>p.locator('#project-board').evaluate(el=>{
   const tag=el.querySelector('.tag').getBoundingClientRect()
-  const boxes=el.querySelectorAll('.ghost .box')
-  const shape=boxes[1]
-  if(shape.getBoundingClientRect().width!==boxes[3].getBoundingClientRect().width)throw Error('Mismatched board tags')
-  return [tag.width,shape.getBoundingClientRect().width]
+  if(el.querySelector('.ghost .box'))throw Error('Optional tag or cover leaked')
+  return [tag.width,el.querySelector('.ghost').innerHTML]
 })
 const short=await tagSizes()
 await p.goto(base+'/?text=long#project-board')
 await p.waitForSelector('#project-board .template .bone')
 await p.evaluate(()=>document.fonts.ready)
 const longTag=await tagSizes()
-console.log('Board tag, observed / template px',short,longTag)
-if(Math.abs(short[0]-longTag[0])<5||short[1]<=short[0]||short[1]>=longTag[0]||short[1]!==longTag[1])throw Error('Hug width estimate')
+console.log('Changed optional tag, stable task template',short[0],longTag[0])
+if(Math.abs(short[0]-longTag[0])<5||short[1]!==longTag[1])throw Error('Hug width estimate')
 await p.setViewportSize({width:320,height:740})
 await p.locator('#team-access').screenshot({path:out+'team-mobile.png'})
 if(await p.evaluate(()=>document.body.scrollWidth>innerWidth))throw Error('Team access overflow')
@@ -487,7 +583,7 @@ await p.emulateMedia({reducedMotion:'no-preference'})
   const variant='Before-data'
   const diffs=[],initial=new Map()
   for(const long of [false,true]){
-    await loadExample(false,long)
+    await loadExample(false,long,!long)
     for(const width of [220,229,230,235,238,239,240,260,279,280,291,292,304,317,318,319,330,335,336,340,390,393,394,395,420,460,480,512,541,542]){
     await p.evaluate(w=>document.body.style.setProperty('--test-width',w+'px'),width)
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
@@ -524,13 +620,13 @@ await p.emulateMedia({reducedMotion:'no-preference'})
           }
         }
         if(kind==='Project board'){
-          if(rects.length!==10)failures.push('task structure')
+          if(rects.length!==3)failures.push('task structure')
           const dot=el.querySelector('.lane-dot').getBoundingClientRect()
           if(Math.abs(rects[0].left-r.left-dot.left+actual.left)>.2)failures.push('lane heading offset')
-          for(const start of [2,6]){
-            const [tag,title,date]=rects.slice(start,start+3)
-            if(Math.abs(tag.left-title.left)>.2||Math.abs(tag.left-date.left)>.2||
-              date.width>49||date.width>=title.width)failures.push('merged task title or metadata')
+          if(!location.search.includes('text=long')){
+            const tasks=el.querySelectorAll('.actual .task-line')
+            for(const [i,row] of tasks.entries())if(Math.abs(row.getBoundingClientRect().left-actual.left-rects[i+1].left+r.left)>.2)
+              failures.push('task title did not reclaim prefix')
           }
         }
         const expected={'Order summary':2,'Project board':3,'Team access':2}[kind]
@@ -576,9 +672,9 @@ for(const reduce of [false,true]){
  }
  await p.locator('.tools [aria-label="Animation"]').selectOption('Pulse')
  for(const long of [false,true]){
- await loadExample(true,long)
 for(const variant of [40,'static']){
  const measured=variant==='static'
+ await loadExample(true,long,!measured)
  if(measured)await measuredMode.click()
  const cases=[]
  for(const width of [220,240,260,279,280,304,340,390,460]){
@@ -632,11 +728,11 @@ for(const variant of [40,'static']){
     const measured=variant==='static'
     if(real.querySelector('.chat')){
       const bubbles=shapes.filter(s=>s.matches('.box')&&s.getBoundingClientRect().width>40)
-      if(bubbles.length!==4)throw Error('Missing message')
+      if(bubbles.length!==(measured?4:3))throw Error('Missing message')
       real.querySelectorAll('.bubble').forEach((el,i)=>{
         const a=el.getBoundingClientRect(),b=bubbles[i].getBoundingClientRect()
         const width=measured?a.width:Math.min(.6*el.parentElement.getBoundingClientRect().width,14*parseFloat(getComputedStyle(el).fontSize))
-        const edge=i%2?'right':'left'
+        const edge=measured&&i%2?'right':'left'
         if(Math.abs(a[edge]-r.left-b[edge]+g.left)>.2||Math.abs(a.height-b.height)>.2||Math.abs(width-b.width)>.2)
           throw Error('Unexpected message dimensions '+[variant,w,i,width,b.width])
       })
@@ -690,7 +786,7 @@ for(const variant of [40,'static']){
         const aligned=el.matches('.task-line .fill,.due time')
         const joined=el.matches('.shipping .row .fill,.link-access .fill,.lane header h3')
         const prefix=joined?el.closest('.row,.update').firstElementChild.getBoundingClientRect().left:slot.left
-        const left=aligned?el.closest('.ticket-content').querySelector('.tag').getBoundingClientRect().left:
+        const left=aligned?el.closest('.row').getBoundingClientRect().left:
           joined?prefix:part.left
         const match=bars.find(b=>Math.abs(b.y+b.height/2-g.top-cy)<4&&Math.abs((right?b.right:b.left)-g.left-((right?part.right:left)-r.left))<1)
         if(!match){fail.push('Missing '+node.data);continue}

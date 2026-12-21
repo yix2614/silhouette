@@ -1,4 +1,4 @@
-import {useExampleValue} from './example-state'
+import {useExampleValue,basis,alternate,slots} from './example-state'
 import {BookmarkSimpleIcon} from '@phosphor-icons/react/dist/icons/BookmarkSimple'
 import {HeartIcon} from '@phosphor-icons/react/dist/icons/Heart'
 import {DotsThreeIcon} from '@phosphor-icons/react/dist/icons/DotsThree'
@@ -34,23 +34,29 @@ export function Byline({social=false}){
 
 function Post({long,article}:{long:boolean,article:boolean}){
   const [saved,save]=useExampleValue('saved')
+  const [liked,like]=useExampleValue('liked')
   return <article className={article?"story":"panel"}>
     <div className="hero">
       <img src={article?light:stop} alt={article?'Light filtered through glass':'A red stop sign against the blue sky'}/>
+      <div className="media-actions" data-preview-actions="" role="group" aria-label="Article actions">
       <button aria-label="Save article" aria-pressed={saved} className="bookmark" onClick={()=>save(!saved)}>
         <BookmarkSimpleIcon size={17} weight={saved?'fill':'regular'}/>
       </button>
+      <button aria-label="Like article" aria-pressed={liked} className="bookmark" onClick={()=>like(!liked)}>
+        <HeartIcon size={17} weight={liked?'fill':'regular'}/>
+      </button>
+      </div>
     </div>
     <div className={article?"body article":"body"}>
       <h3 className="headline">
-        {article?(long?'What light leaves behind at the end of the day':'In the afternoon light'):
+        {basis?'Title':article?(long?'What light leaves behind at the end of the day':'In the afternoon light'):
           (long?'How an octagon catches our attention':'The shape of a pause')}
       </h3>
       {article&&<Byline/>}
-      <span className="sub copy">
-        {article?'At four, the light crosses the table. By five it’s on the wall, shaped by the glass.':'How a single red octagon tells a story without saying a word.'}
+      <span className="sub copy" style={basis?{whiteSpace:'pre-line'}:undefined}>
+        {basis?'Line\nLine':article?'At four, the light crosses the table. By five it’s on the wall, shaped by the glass.':'How a single red octagon tells a story without saying a word.'}
       </span>
-      {article?<span className="quote">“The light makes a room feel different every hour.”</span>:<Byline/>}
+      {article?!basis&&!alternate&&<span className="quote">“The light makes a room feel different every hour.”</span>:<Byline/>}
     </div>
   </article>
 }
@@ -74,23 +80,24 @@ function Social({long}:{long:boolean}){
   const [liked,like]=useExampleValue('liked')
   return <div className="panel body post">
     <Byline social/>
-    <span className="copy">{long?'The train took the long way past the river. I left the shutter open a little longer this time.':'From the train window, with the shutter set to 1/8s.'}</span>
-    <div className="diptych"><div><img src={water} alt="Trees in motion"/></div><div><img src={light} alt="Afternoon glare"/></div></div>
-    <div className="row likes">
+    <span className="copy">{basis?'Line':alternate?'A different journey.':long?'The train took the long way past the river. I left the shutter open a little longer this time.':'From the train window, with the shutter set to 1/8s.'}</span>
+    {!basis&&!alternate&&<div className="diptych"><div><img src={water} alt="Trees in motion"/></div><div><img src={light} alt="Afternoon glare"/></div></div>}
+    {!basis&&alternate&&<details open><summary>Replies</summary><div className="row"><CheckIcon aria-label="Verified"/>A nested reply</div></details>}
+    {!basis&&<div className="row likes">
       <div className="faces">
         {[author,stop,water].map(src=><div key={src} className="face"><img src={src} alt=""/></div>)}</div>
       <span className="sub fill">{liked?'93 likes':'92 likes'}</span>
       <div className="heart"><button onClick={()=>like(!liked)} aria-pressed={liked} aria-label="Like post">
         <HeartIcon size={20} weight={liked?'fill':'regular'}/></button></div>
-    </div>
+    </div>}
   </div>
 }
 
 function Chat({long}:{long:boolean}){
   return <div className="body chat"><Byline social/>
-    {['Still at the studio?',long?'Just leaving. I’ll pick up the prints on my way over.':'Just leaving now!', 'I found the blue one.', 'Bring it along.'].map((t,i)=>
-      <div className={'row message m'+i} key={i}>
-        {i%2===0&&<div className="avatar"><img src={author} alt=""/></div>}
+    {(basis?slots(3):alternate?['A different message','Two replies']:['Still at the studio?',long?'Just leaving. I’ll pick up the prints on my way over.':'Just leaving now!', 'I found the blue one.', 'Bring it along.']).map((t,i)=>
+      <div className={basis?'row message':'row message m'+i} key={i}>
+        {!basis&&i%2===0&&<div className="avatar"><img src={author} alt=""/></div>}
         <span className="bubble">{t}</span>
       </div>)}
   </div>
@@ -108,7 +115,7 @@ function Dashboard({long}:{long:boolean}){
     <div className="chart">{[33,57,49,76,63,85,97,50,65,49,56,82,64,93,80,68,73,50,71,86].map((v,i)=>
       <div key={i} className="bar" style={{height:v+'%'}}/>)}</div>
     </div>
-    {['San Francisco','Amsterdam','Tokyo'].map((city,i)=><div className="row city" key={city}>
+    {(basis?slots(3):alternate?['Tokyo','Amsterdam']:['San Francisco','Amsterdam','Tokyo']).map((city,i)=><div className="row city" key={city}>
       <span className="fill">{city}</span><span className="sub price">{['4,231','2,380','1,756'][i]}</span>
     </div>)}
   </div>
@@ -116,7 +123,7 @@ function Dashboard({long}:{long:boolean}){
 
 function Grid({long}:{long:boolean}){
   return <div className="body grid">
-    {['Persimmon','Sage','Butter','Sky'].map((name,i)=><div key={name} className="panel item">
+    {(basis?slots(4):alternate?['Sky','Sage']:['Persimmon','Sage','Butter','Sky']).map((name,i)=><div key={name} className="panel item">
       <div className="product-art"><Radio tone={colors[i]}/></div>
       <span className="medium">{long?'Field Radio in '+name:name}</span>
       <span className="sub">$89</span>
@@ -149,12 +156,14 @@ const updates=[
 ]
 function Notifications({long}:{long:boolean}){
   const [unread,change]=useExampleValue('unread')
+  const rows=basis?slots(4).map(title=>({title,Icon:ChatCircleTextIcon,tone:'iris',detail:'Line',extra:'Line',age:'–'}))
+    :alternate?updates.slice(1).reverse():updates
   return <ul className="updates">
-    {updates.map(({Icon,tone,title,detail,extra,age},i)=><li key={title}>
+    {rows.map(({Icon,tone,title,detail,extra,age},i)=><li key={title}>
       <button className="update" aria-label={title+(unread[i]?', mark read':', mark unread')}
         onClick={()=>change(values=>values.map((v,j)=>i===j?!v:v))}>
         <span className={'badge '+tone}><Icon size={18} weight="bold"/></span>
-        <span className="details"><span className={unread[i]?'unread':''}>{title}</span>
+        <span className="details"><span className={!basis&&unread[i]?'unread':''}>{title}</span>
           <span className="sub">{long?extra:detail}</span></span>
         <time className="sub">{age}</time>
       </button>
@@ -174,7 +183,7 @@ function Profile({long}:{long:boolean}){
         </Button>
       </div>
       <div className="details"><h3 className="headline">Yi Xiang</h3><span className="sub">@yixiang</span></div>
-      <span>{long?'Designing digital tools, collecting field recordings and taking photographs from moving trains.':'Designer and field recordist based in Tokyo.'}</span>
+      <span>{basis?'Bio':long?'Designing digital tools, collecting field recordings and taking photographs from moving trains.':'Designer and field recordist based in Tokyo.'}</span>
       <div className="row audience"><span>{following?'1,285':'1,284'} followers</span><span className="sub">216 following</span></div>
     </div>
   </article>

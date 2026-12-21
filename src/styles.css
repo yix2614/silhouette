@@ -1,4 +1,4 @@
-:root { --bone:color-mix(in srgb,var(--foreground) 11%,var(--surface)); --inner:calc(var(--radius-card) - var(--space-2)); }
+:root { --bone:var(--gray-200); --inner:calc(var(--radius-card) - var(--space-2)); }
 .lab{
   --stage-surface:var(--surface);
   --action-surface:var(--surface-muted);
@@ -19,7 +19,7 @@
   --border-interactive:#505050;
   --control-track:#585858;
   --shine-color:#ffffff54;
-  --bone:color-mix(in srgb,var(--foreground) 15%,var(--surface));
+  --bone:var(--border-interactive);
 }
 :root[data-theme=dark] .lab .show-slide{border-color:#292929}
 :root[data-theme=dark] .lab .show-ui{--shadow-resting:0 5px 20px #0002}
@@ -72,7 +72,8 @@ button{cursor:pointer}
 .hero,.product-art{border-radius:var(--inner);position:relative;aspect-ratio:2.16;overflow:hidden}
 .sample img{width:100%;height:100%;display:block;object-fit:cover}
 .hero img{object-position:50% 32%}
-.sample .bookmark{position:absolute;right:var(--space-3);top:var(--space-3);background:var(--bookmark-surface);color:var(--foreground);border-radius:var(--radius-pill);box-shadow:var(--shadow-resting)}
+.media-actions{position:absolute;right:var(--space-3);top:var(--space-3);display:flex;gap:var(--space-2)}
+.sample .bookmark{background:var(--bookmark-surface);color:var(--foreground);border-radius:var(--radius-pill);box-shadow:var(--shadow-resting)}
 .bookmark:active,.heart button:active{scale:.95}
 .hero+.body,.product-art+.body{padding-top:var(--space-4)}
 .body{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -118,12 +119,6 @@ button{cursor:pointer}
 .quote{font-size:var(--text-sm);font-weight:var(--weight-medium);letter-spacing:-.01em}
 .body.article{gap:var(--space-3)}
 .bone{background:var(--bone)}
-/* Keep overlapping portraits opaque. Other shapes pick up the local surface. */
-.bone:not(.portrait,.stack-item){
-  --bone:color-mix(in srgb,var(--foreground) 11%,transparent);
-  --highlight:color-mix(in srgb,transparent var(--fade),var(--bone));
-}
-:root[data-theme=dark] .bone:not(.portrait,.stack-item){--bone:color-mix(in srgb,var(--foreground) 15%,transparent)}
 .measured{position:relative}
 .measured-part{position:absolute;display:block}
 .bone.portrait{box-shadow:0 0 0 3px var(--surface)}
@@ -307,6 +302,14 @@ dialog::backdrop{background:#0a0a0a52;backdrop-filter:blur(5px)}
 .content-switch button[aria-pressed=true]{background:var(--segment-active);border-color:var(--border);color:var(--foreground);box-shadow:0 1px 2px #00000009}
 /* Keep the UI measurable and share its grid cell without stretching. */
 .actual[aria-busy=true]{clip-path:inset(50%)}
+.actual[aria-busy=true]:has([data-preview-actions]){clip-path:none;pointer-events:none;position:relative;z-index:1}
+.actual[aria-busy=true] [data-preview-actions]{pointer-events:auto}
+.actual[aria-busy=true] [data-preview-actions] button:is(:hover,:focus-visible){outline:2px solid var(--foreground);outline-offset:1px}
+.actual[aria-busy=true] [data-preview-actions] button{background:transparent;box-shadow:none}
+.actual[aria-busy=true] [data-preview-actions] svg,.actual[aria-busy=true] [data-preview-actions]~*{opacity:0}
+.actual[aria-busy=true] :has([data-preview-actions]){background:transparent;border-color:transparent;box-shadow:none}
+.actual[aria-busy=true] [inert]{clip-path:inset(50%)}
+
 .pair:not(.overlay) .ghost.in-place{grid-area:1/1;align-self:start}
 .preview-switch{
   position:fixed;z-index:5;left:50%;transform:translateX(-50%);

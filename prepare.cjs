@@ -35,7 +35,16 @@ async function prepare(){
   const browser=await chromium.launch({channel:'chrome'})
   try{
     const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'})
-    await page.goto('http://127.0.0.1:47120/')
+    const base='http://127.0.0.1:47120/'
+    // Measured can use rules for optional nodes. Validate them on the full
+    // demo, then discard it before sampling the independent base structure.
+    await page.goto(base)
+    await page.waitForSelector('.stage .actual')
+    await page.evaluate(plan=>{
+      for(const rule of plan)if(!Array.from(document.querySelectorAll('.stage .actual')).some(root=>root.querySelector(rule.selector)))
+        throw Error('Unmatched silhouette selector '+rule.selector)
+    },require('./tools/validate-plan.cjs'))
+    await page.goto(base+'?structure=base')
     await page.waitForSelector('.stage .actual')
     await page.addStyleTag({content:'.pair{transition:none!important}'})
     await installSampler(page)
@@ -54,9 +63,6 @@ async function prepare(){
           !node.closest('svg,select')&&[...node.childNodes].some(n=>n.nodeType===3&&n.data.trim()))
         return {el,root,gap:parseFloat(getComputedStyle(el).columnGap),sizes:new Set([...base,...stepWidths]),watch:[root,...labels]}
       })
-      for(const rule of plan){
-        if(!cards.some(c=>c.root.querySelector(rule.selector)))throw Error('Unmatched silhouette selector '+rule.selector)
-      }
       const resize=(card,width)=>{card.el.style.width=(width*2+card.gap)+'px'}
       // Find discontinuities before interpolating. One extra line can move
       // every shape below it even when the output keeps the same shape count.

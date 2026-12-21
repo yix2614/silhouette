@@ -1,4 +1,4 @@
-import {useExampleValue} from './example-state'
+import {useExampleValue,basis,alternate,slots} from './example-state'
 import {CheckIcon} from '@phosphor-icons/react/dist/icons/Check'
 import {CaretDownIcon} from '@phosphor-icons/react/dist/icons/CaretDown'
 import {GlobeSimpleIcon} from '@phosphor-icons/react/dist/icons/GlobeSimple'
@@ -45,23 +45,23 @@ export function ProjectBoard({long}:{long:boolean}){
     <header className="row"><i className="lane-dot" aria-hidden/><h3>In progress</h3>
       <span className="sub">{done.filter(v=>!v).length}</span></header>
     <ol className="tickets">
-      {['Cover photography','Review the prototype'].map((title,i)=><li key={title}>
+      {(basis?slots(2):alternate?['Review the prototype']:['Cover photography','Review the prototype']).map((title,i)=><li key={title}>
         <article className="ticket">
-          {i===0&&<div className="banner"><img src={water} alt="Motion study of trees"/></div>}
+          {!basis&&!alternate&&i===0&&<div className="banner"><img src={water} alt="Motion study of trees"/></div>}
           <div className="ticket-content">
-            <div className="row tags"><span className={i?'tag mint':'tag violet'}>{i?(long?'Product design':'Product'):(long?'Art direction':'Editorial')}</span>
+            {!basis&&<div className="row tags"><span className={i?'tag mint':'tag violet'}>{i?(long?'Product design':'Product'):(long?'Art direction':'Editorial')}</span>
               <span className="sub">ST–{i?83:72}</span>
-            </div>
+            </div>}
             <div className="task-line row">
               <button aria-label={'Complete '+title} aria-pressed={done[i]} onClick={()=>setDone(done.map((v,j)=>j===i?!v:v))}>
                 {done[i]&&<CheckIcon weight="bold" size={11}/>}
               </button>
               <span className="fill medium">{long?title+(i?' for next week’s user sessions':' for the summer field guide'):title}</span>
             </div>
-            <footer className="row due">
+            {!basis&&<footer className="row due">
               <CalendarBlankIcon size={14}/><time className="fill sub">{i?'Jun 20':'Jun 18'}</time>
               <div className="avatar"><img src={i?light:author} alt=""/></div>
-            </footer>
+            </footer>}
           </div>
         </article>
       </li>)}
@@ -77,13 +77,13 @@ export function TeamAccess({long}:{long:boolean}){
     <header><h3>Team access</h3><span className="sub">{long?'Summer field guide · Design workspace':'Studio workspace'}</span></header>
     <div className="panel permissions">
       <div className="members">
-        {['Yi Xiang','Mina Lee','Leo Park'].map((name,i)=><div className="member" key={name}>
+        {(basis?slots(3):alternate?['Leo Park','Mina Lee']:['Yi Xiang','Mina Lee','Leo Park']).map((name,i)=><div className="member" key={name}>
           <div className="row">
             <div className="avatar"><img src={[author,light,water][i]} alt=""/></div>
             <div className="details fill"><span className="medium">{name}</span>
               <span className="sub">{long?['Creative direction','Editorial design','Product photography'][i]:['Design','Editorial','Photo'][i]}</span>
             </div>
-            {i===0?<span className="sub owner">Owner</span>:
+            {basis||i===0?<span className="sub owner">{basis?'Role':'Owner'}</span>:
               <div className="role-select">
                 <select aria-label={name+' access'} value={roles[i]}
                   onChange={e=>setRoles(roles.map((role,j)=>j===i?e.target.value:role))}><option>Edit</option><option>View</option></select>

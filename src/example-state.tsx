@@ -20,3 +20,10 @@ export function useExampleValue<K extends keyof Values>(key:K){
   }))
   return [state[key],set] as const
 }
+
+// The sampler renders the same layout with a data-independent loading budget.
+// These are design slots, never counts, ordering or flags obtained from a response.
+const params=new URLSearchParams(location.search)
+export const basis=params.get('structure')==='base'
+export const alternate=params.get('fixture')==='alternate'
+export const slots=(count:number)=>Array.from({length:count},(_,i)=>String(i+1))

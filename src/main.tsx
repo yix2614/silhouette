@@ -14,7 +14,7 @@ import {ElasticSlider} from './arc/elastic-slider/elastic-slider'
 import {applyTheme,getSavedTheme,ThemeToggle} from './theme'
 import {DesignSystem} from './design-system'
 import {Example,samples,type Sample} from './examples'
-import {ExampleSession} from './example-state'
+import {ExampleSession,basis} from './example-state'
 import {TemplateSilhouette,layoutFor} from './template'
 import {AutoSilhouette} from './silhouette'
 import './tokens.css'
@@ -35,7 +35,7 @@ function WidthSwitch({measured,setMeasured}:Preview&{setMeasured:(v:boolean)=>vo
 
 type PairProps=Preview&{kind:Sample,opacity?:number,show?:boolean,inspect?:boolean,loading?:boolean}
 function Pair({kind,measured,opacity=1,show=false,inspect=false,loading=false}:PairProps){
-  const live=measured||livePreview
+  const live=measured||(livePreview&&basis)
   const root=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
   const [stats,update]=useState('')
   useLayoutEffect(()=>{
@@ -53,16 +53,34 @@ function Pair({kind,measured,opacity=1,show=false,inspect=false,loading=false}:P
     read()
     return ()=>{ro.disconnect();mo.disconnect()}
   },[inspect])
+  // Only explicitly opted-in, local actions can stay operable during preview.
+  // Keep their original nodes and handlers, and make every other branch inert.
+  useLayoutEffect(()=>{
+    const real=root.current
+    if(!real||!loading)return
+    const disabled:HTMLElement[]=[]
+    function isolate(node:HTMLElement){
+      if(node.matches('[data-preview-actions]'))return
+      if(!node.querySelector('[data-preview-actions]')){
+        if(!node.inert){node.inert=true;disabled.push(node)}
+        return
+      }
+      for(const child of node.children)if(child instanceof HTMLElement)isolate(child)
+    }
+    isolate(real)
+    return ()=>{for(const node of disabled)node.inert=false}
+  },[loading])
   const content=<Example kind={kind} long={long}/>
+  const placeholder=live?<AutoSilhouette measured={measured} source={root} lastLine={lastLine}/>:
+    <TemplateSilhouette kind={kind} lastLine={lastLine}/>
   return <>
     <div className={'pair'+(inspect?' overlay':'')} data-sample={kind}>
-      <div ref={root} className="sample actual" aria-busy={loading||undefined} inert={inspect||loading} aria-label={kind}>{content}</div>
+      <div ref={root} className="sample actual" aria-busy={loading||undefined} inert={inspect} aria-label={kind}>{content}</div>
       <div ref={ghost} className="sample ghost" aria-hidden="true" inert style={{opacity:show?0:opacity}}>
-        {live?<AutoSilhouette measured={measured} source={root} lastLine={lastLine}/>:
-          <TemplateSilhouette kind={kind} lastLine={lastLine}/>}
+        {placeholder}
       </div>
-      {loading&&<div className="sample ghost in-place" aria-hidden="true" inert>
-        <AutoSilhouette measured={measured} source={root} lastLine={lastLine}/>
+      {pinned&&!inspect&&<div style={{visibility:loading?"visible":"hidden"}} className="sample ghost in-place" aria-hidden="true" inert>
+        {placeholder}
       </div>}
       {show&&<div className="sample reveal" aria-hidden="true" inert>{content}</div>}
     </div>
@@ -230,7 +248,7 @@ const params=new URLSearchParams(location.search)
 // Optional development fixtures. Normal previews select geometry by width mode.
 const pinned=import.meta.env.DEV && params.has('silhouette') && ['','0','1'].includes(params.get('silhouette')!)
 const livePreview=params.get('source')==='live'
-const long=params.get('text')==='long'
+const long=!basis&&params.get('text')==='long'
 function setting(key:string,min:number,max:number,step:number,fallback:number){
   const n=Number(params.get(key))
   return n>=min&&n<=max?Number((Math.round(n/step)*step).toFixed(1)):fallback
@@ -395,14 +413,16 @@ function Guide(){
       <ol className="steps">
         <li><strong>Read the component.</strong> The agent traces props, API calls and translations to see what can appear immediately. A translated heading can stay visible while its count loads.</li>
         <li><strong>Measure the layout.</strong> A browser measures the rendered elements at several widths. It records positions, line heights and corner radii. Images contribute only their bounds and shape.</li>
-        <li><strong>Build a reusable template.</strong> The agent decides what to keep, group or omit. The build saves those shapes at different widths so the page can draw them without waiting for data or calling AI.</li>
+        <li><strong>Build a reusable template.</strong> The agent keeps the slots that are known before loading. Optional branches wait for data. The build saves those shapes at different widths so the page can draw them without waiting for data or calling AI.</li>
       </ol>
     </section>
     <section className="chapter" id="grouping">
       <h2><a href="#grouping">Icons &amp; surfaces</a></h2>
       <p>In the <a href="#project-board">project board</a>, the dot and the label describe the same status. One bar starts at the dot and covers the gap. The count can wait.</p>
+      <p>In the <a href="#social-feed">social feed</a>, a post may have photos or replies. Estimated shows only the author and text. Measured follows the loaded record.</p>
+      <p>The two actions on the <a href="#blog-post">cover</a> stay clickable in the local preview. Both icons disappear together. Keyboard focus still marks each target.</p>
       <SurfaceDemo/>
-      <p>Switch backgrounds to see how the bar blends with its surface. In the <a href="#notification-list">notification list</a>, each badge anchors two lines, so it keeps its own circle.</p>
+      <p>Switch backgrounds to check the same base color against both surfaces. Choose Still in Examples to compare fills without animation. In the <a href="#notification-list">notification list</a>, each badge anchors two lines, so it keeps its own circle.</p>
     </section>
     <section className="chapter" id="text-sizing">
       <h2><a href="#text-sizing">Text sizing</a></h2>
@@ -449,7 +469,7 @@ function Gallery(){
     <div className="reading-column"><Guide/></div>
     <header id="examples" className="chapter">
       <h2><a href="#examples">Examples</a></h2>
-      <p>Compare {samples.length} interfaces with their loading states. {measured?'Measured uses the text on screen.':'Estimated uses a template before the data arrives.'} Select Preview to reveal the loaded content, or expand a pair to check alignment.</p>
+      <p>Compare {samples.length} interfaces with their loading states. {measured?'Measured uses the text on screen.':'Estimated shows a shared layout before the data arrives. Measured includes optional content.'} Select Preview to reveal the loaded content, or expand a pair to check alignment.</p>
     </header>
     <div className="tools">
       <WidthSwitch measured={measured} setMeasured={setMeasured}/>
