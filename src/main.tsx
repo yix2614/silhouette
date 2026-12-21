@@ -291,7 +291,7 @@ function Guide(){
       <small>Requires Node.js 22.20 or later. <a href="https://github.com/yix2614/silhouette">View on GitHub ↗</a></small>
       <h3>Use it in {claude?'Claude Code':'Codex'}</h3>
       <p>Open your project, select a component or describe the page, then type <code>{invoke}</code>. If the skill doesn’t appear, start a new session.</p>
-      <Prompt>{invoke+' Add a loading state to this component. Show me the result in place.'}</Prompt>
+      <Prompt>{invoke+' Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place.'}</Prompt>
       <h3>Example prompts</h3>
       <ul className="prompt-list">
         <li>My dashboard loads in stages. Keep the date filter usable while the chart and totals load.</li>
@@ -302,7 +302,7 @@ function Guide(){
     <section className="chapter" id="quick-start">
       <h2><a href="#quick-start">Quick start</a></h2>
       <p>To try Silhouette here, open the <a href="#blog-post">blog post</a> and choose Preview. Expand the example to check how the silhouette fits at different widths.</p>
-      <p>After the agent adds preview support to your app, append <code>?silhouette</code> to the local URL. Use <code>&amp;silhouette</code> if it already has a query string. Switch between Original and Silhouette, or change the animation.</p>
+      <p>The agent opens your local page with <code>?silhouette</code> after generating the loading state. If it can’t open a browser, follow the link it gives you. To reopen the preview, append <code>?silhouette</code> to the URL, or <code>&amp;silhouette</code> if it already has a query string. Switch between Original and Silhouette, or change the animation.</p>
       {import.meta.env.DEV&&<a className="try-preview" href="?silhouette#blog-post">Open the development preview ↗</a>}
       <h3>Refine the result</h3>
       <p>Select a region in the preview and tell the agent what to change. Remove the preview parameter to return to normal loading.</p>

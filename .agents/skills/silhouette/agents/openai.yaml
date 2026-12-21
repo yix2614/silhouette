@@ -1,4 +1,4 @@
 interface:
   display_name: "Silhouette"
   short_description: "Read UI code and design loading states"
-  default_prompt: "Use $silhouette to review component hierarchy, group related fields, and generate responsive placeholders."
+  default_prompt: "$silhouette Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place."

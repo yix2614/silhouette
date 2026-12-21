@@ -23,8 +23,9 @@ npx skills add yix2614/silhouette --skill silhouette -a codex -g
 Open your app in your coding agent. In Claude Code type `/silhouette`. In Codex type `$silhouette`. If the skill is missing, start a new session.
 
 - Select a component, then invoke the skill or describe the page in the same message.
-- Try `/silhouette Add loading states to my dashboard. Keep the date filter usable.`
-- After the agent adds development preview support, append `?silhouette` to the local URL, or `&silhouette` after other query parameters. Toggle Original and Silhouette, or change the animation.
+- Claude Code: `/silhouette Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place.`
+- Codex: `$silhouette Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place.`
+- If the agent cannot open a browser, follow the preview link it provides. To reopen the preview manually, append `?silhouette` to the local URL, or `&silhouette` after other query parameters. Toggle Original and Silhouette, or change the animation.
 - Ask for edits in the same conversation. Remove the preview parameter to resume normal loading.
 
 Installation only adds [the skill](.agents/skills/silhouette/SKILL.md). You can inspect it before running the installer. No demo checkout is required.
