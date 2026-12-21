@@ -240,9 +240,6 @@ dialog::backdrop{background:#0a0a0a52;backdrop-filter:blur(5px)}
 /* Keep the UI measurable and share its grid cell without stretching. */
 .actual[aria-busy=true]{clip-path:inset(50%)}
 .pair:not(.overlay) .ghost.in-place{grid-area:1/1;align-self:start}
-.preview-switch .motion{margin-inline:4px}
-.preview-switch .motion::before{content:'';position:absolute;height:16px;border-left:1px solid var(--border);pointer-events:none}
-.preview-switch .motion select{padding-left:12px;border-radius:var(--radius-pill)}
 .preview-switch{
   position:fixed;z-index:5;left:50%;transform:translateX(-50%);
   bottom:calc(20px + env(safe-area-inset-bottom));padding:4px;
@@ -250,6 +247,18 @@ dialog::backdrop{background:#0a0a0a52;backdrop-filter:blur(5px)}
   box-shadow:0 4px 20px #0002;
 }
 .preview-switch button{height:34px;padding-inline:16px;border-radius:var(--radius-pill)}
+
+.preview-motion{position:relative;padding-left:5px}
+.preview-motion::before{content:'';position:absolute;top:9px;left:2px;height:16px;border-left:1px solid var(--border)}
+.preview-motion .motion-trigger,.preview-motion [role=menuitemradio]{display:flex;align-items:center;justify-content:space-between;padding-inline:10px;gap:8px}
+.preview-motion .motion-trigger{min-width:100px}
+.motion-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.preview-motion [role=menu]{position:absolute;bottom:calc(100% + 12px);right:-5px;width:144px;padding:5px;max-height:calc(100dvh - 96px - env(safe-area-inset-bottom));overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 4px 20px #0002}
+.preview-motion [role=menuitemradio]{width:100%;border-radius:10px}
+.preview-motion [aria-checked=true]{color:var(--foreground)}
+.preview-motion [role=menuitemradio]:is(:hover,:focus-visible){background:var(--surface-muted);color:var(--foreground)}
+.preview-switch button:focus-visible{outline:2px solid var(--foreground);outline-offset:-2px}
+@media(max-width:370px){.preview-motion .motion-trigger{min-width:88px;padding-inline:6px}}
 
 .tools{position:sticky;top:0;z-index:2;background:var(--background);padding-block:var(--space-3);gap:4px}
 .tools:after{content:'';position:absolute;inset:100% 0 auto;height:12px;background:linear-gradient(var(--background),transparent);pointer-events:none}

@@ -173,6 +173,50 @@ const Examples=memo(function Examples({measured,loading}:Preview&{loading:boolea
 })
 
 const motions=['Pulse','Shimmer','Wave','Still']
+function PreviewMotion({value,onChange}:{value:string,onChange:(name:string)=>void}){
+  const [open,setOpen]=useState(false)
+  const root=useRef<HTMLDivElement>(null)
+  const trigger=useRef<HTMLButtonElement>(null)
+  const menu=useRef<HTMLDivElement>(null)
+  function close(){
+    setOpen(false)
+    trigger.current?.focus({preventScroll:true})
+  }
+  useLayoutEffect(()=>{
+    if(!open)return
+    menu.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus({preventScroll:true})
+    function outside(e:PointerEvent){
+      if(!root.current?.contains(e.target as Node))setOpen(false)
+    }
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[open])
+  return <div className="preview-motion" ref={root}
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}}
+    onKeyDown={e=>{
+      if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();close();return}
+      if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return
+      e.preventDefault()
+      if(!open){setOpen(true);return}
+      const items=Array.from(menu.current!.querySelectorAll('button'))
+      const i=items.indexOf(e.target as HTMLButtonElement)
+      const next=e.key==='Home'?0:e.key==='End'?items.length-1:
+        (i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length
+      items[next].focus()
+    }}>
+    <button ref={trigger} className="motion-trigger" aria-haspopup="menu" aria-expanded={open}
+      aria-label={'Animation: '+value} onClick={()=>setOpen(!open)}>
+      {value}<CaretDownIcon size={13}/>
+    </button>
+    {open&&<div ref={menu} role="menu" aria-label="Animation">
+      {motions.map(name=><button key={name} role="menuitemradio" tabIndex={-1}
+        aria-checked={name===value} onClick={()=>{onChange(name);close()}}>
+        {name}{name===value&&<CheckIcon size={14} weight="bold"/>}
+      </button>)}
+    </div>}
+  </div>
+}
+
 const params=new URLSearchParams(location.search)
 // Optional development fixtures. Normal previews select geometry by width mode.
 const pinned=import.meta.env.DEV && params.has('silhouette') && ['','0','1'].includes(params.get('silhouette')!)
@@ -378,7 +422,7 @@ function Gallery(){
     {pinned&&<div className="content-switch preview-switch" role="group" aria-label="Preview">
       <button aria-pressed={!loading} onClick={()=>setLoading(false)}>Original</button>
       <button aria-pressed={loading} onClick={()=>setLoading(true)}>Silhouette</button>
-      {animation}
+      <PreviewMotion value={motion} onChange={motionTo}/>
     </div>}
   </main>
 }
