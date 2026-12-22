@@ -380,7 +380,7 @@ function Guide(){
     </header>
     <section className="chapter" id="agent-skill">
       <h2><a href="#agent-skill">Agent skill</a></h2>
-      <p>Install once for your coding agent. The skill works across projects and leaves your app untouched until you ask for changes.</p>
+      <p>Install once for your coding agent. Your first request creates a local preview. Your app keeps its current loading behavior until you approve the change.</p>
       <div className="content-switch agent-switch" role="group" aria-label="Coding agent">
         <button aria-pressed={claude} onClick={()=>setAgent('claude-code')}>Claude Code</button>
         <button aria-pressed={!claude} onClick={()=>setAgent('codex')}>Codex</button>
@@ -390,7 +390,7 @@ function Guide(){
       <small>Requires Node.js 22.20 or later. <a href="https://github.com/yix2614/silhouette">View on GitHub ↗</a></small>
       <h3>Use it in {claude?'Claude Code':'Codex'}</h3>
       <p>Open your project, select a component or describe the page, then type <code>{invoke}</code>. If the skill doesn’t appear, start a new session.</p>
-      <Prompt>{invoke+' Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place.'}</Prompt>
+      <Prompt>{invoke+' Preview a loading state for this component. Open ?silhouette locally and ask before applying it.'}</Prompt>
       <h3>Example prompts</h3>
       <ul className="prompt-list">
         <li>My dashboard loads in stages. Keep the date filter usable while the chart and totals load.</li>
@@ -400,12 +400,16 @@ function Guide(){
     </section>
     <section className="chapter" id="quick-start">
       <h2><a href="#quick-start">Quick start</a></h2>
-      <p>To try Silhouette here, open the <a href="#blog-post">blog post</a> and choose Preview. Expand the example to check how the silhouette fits at different widths.</p>
-      <p>The agent opens your local page with <code>?silhouette</code> after generating the loading state. If it can’t open a browser, follow the link it gives you. To reopen the preview, append <code>?silhouette</code> to the URL, or <code>&amp;silhouette</code> if it already has a query string. Switch between Original and Silhouette, or change the animation.</p>
+      <h3>1. Preview in your app</h3>
+      <p>Select a component and run the prompt above. The agent builds and checks a local preview, then opens your page with <code>?silhouette</code>. If it can’t open a browser, follow the link it gives you.</p>
+      <p>Use the floating toolbar to switch between Original and Silhouette or change the animation. To reopen the preview, add <code>?silhouette</code> to the URL, or <code>&amp;silhouette</code> if it already has a query string.</p>
       {import.meta.env.DEV&&<a className="try-preview" href="?silhouette#blog-post">Open the development preview ↗</a>}
-      <h3>Refine the result</h3>
-      <p>Select a region in the preview and tell the agent what to change. Remove the preview parameter to return to normal loading.</p>
+      <h3>2. Review the result</h3>
+      <p>The agent asks what you’d like to do next. You can apply the preview, refine it, keep it for later or undo the changes. To refine it, select a region and describe the change.</p>
       <Prompt>Merge this icon with its label. Start the bar where the icon was and keep the price aligned on the right.</Prompt>
+      <h3>3. Apply when you’re ready</h3>
+      <p>Once you approve, the agent confirms where the code belongs, connects the preview to your app’s loading state and checks it again without the preview parameter.</p>
+      <p>Want to try it here first? Choose Preview on the <a href="#blog-post">blog post</a> to see the transition.</p>
     </section>
     <section className="chapter" id="how-it-works">
       <h2><a href="#how-it-works">How it works</a></h2>

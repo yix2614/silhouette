@@ -23,10 +23,12 @@ npx skills add yix2614/silhouette --skill silhouette -a codex -g
 Open your app in your coding agent. In Claude Code type `/silhouette`. In Codex type `$silhouette`. If the skill is missing, start a new session.
 
 - Select a component, then invoke the skill or describe the page in the same message.
-- Claude Code: `/silhouette Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place.`
-- Codex: `$silhouette Add a loading state to this component, then open the current page locally with ?silhouette to preview it in place.`
+- Claude Code: `/silhouette Preview a loading state for this component. Open ?silhouette locally and ask before applying it.`
+- Codex: `$silhouette Preview a loading state for this component. Open ?silhouette locally and ask before applying it.`
 - If the agent cannot open a browser, follow the preview link it provides. To reopen the preview manually, append `?silhouette` to the local URL, or `&silhouette` after other query parameters. Toggle Original and Silhouette, or change the animation.
-- Ask for edits in the same conversation. Remove the preview parameter to resume normal loading.
+- The agent checks the preview and opens it locally. This can edit existing development files. Normal loading and production behavior stay unchanged during preview.
+- Choose **Apply**, **Refine**, **Keep preview only** or **Undo** in the conversation. Refinements reopen the checked preview. Removing the URL parameter exits preview without applying it.
+- After you approve the preview, the agent confirms file placement unless you already specified it. Follow project conventions, use a sibling file, stay in the original file or use a shared skeletons directory. The agent then connects the real loading state and retests without the preview parameter.
 
 Estimated uses the layout guaranteed before data arrives. A fixed cover keeps its space. Optional attachments, badges and replies wait for confirmation. Measured shows the current record.
 

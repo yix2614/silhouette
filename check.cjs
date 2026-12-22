@@ -63,6 +63,19 @@ async function reviewLoading(browser){
   }
   console.log('13 stable templates, alternate records and Still pixels in both themes passed')
   const preview=process.env.SILHOUETTE_PREVIEW_URL||base
+  await page.goto(preview+'/?silhouette&tab=open#blog-post')
+  await page.waitForSelector('.stage .ghost .bone')
+  if(await page.locator('.preview-switch').count()||process.env.SILHOUETTE_PREVIEW_URL){
+    await page.waitForSelector('#blog-post .in-place .bone')
+    if(!await page.locator('main[data-motion=Shimmer]').count())throw Error('Unexpected default motion')
+    await page.locator('.preview-switch').getByText('Original',{exact:true}).click()
+    const url=new URL(page.url())
+    if(url.searchParams.get('tab')!=='open'||url.hash!=='#blog-post')throw Error('Lost target URL')
+    url.searchParams.delete('silhouette')
+    await page.goto(url.href)
+    await page.waitForSelector('.stage .ghost .bone')
+    if(await page.locator('.preview-switch,.in-place,.actual[aria-busy=true]').count())throw Error('Preview leaked into normal route')
+  }
   await page.goto(preview+'/?silhouette=0&animation=still')
   await page.waitForSelector('.stage .ghost .bone')
   const toolbar=page.locator('.preview-switch')
