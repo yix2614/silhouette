@@ -10,7 +10,6 @@ import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/icons/ArrowClockwis
 import {XIcon} from '@phosphor-icons/react/dist/icons/X'
 import {CaretDownIcon} from '@phosphor-icons/react/dist/icons/CaretDown'
 import {Button} from './arc/button/button'
-import {ElasticSlider} from './arc/elastic-slider/elastic-slider'
 import {applyTheme,getSavedTheme,ThemeToggle} from './theme'
 import {DesignSystem} from './design-system'
 import {Example,samples,type Sample} from './examples'
@@ -26,33 +25,15 @@ const lastLine=40
 type Preview={measured:boolean}
 function WidthSwitch({measured,setMeasured}:Preview&{setMeasured:(v:boolean)=>void}){
   return <div role="group" aria-label="Text width" className="content-switch">
-    <button type="button" aria-pressed={!measured} onClick={()=>setMeasured(false)}
-      title="Estimate widths by role, including labels awaiting translation">Estimated</button>
-    <button type="button" aria-pressed={measured} onClick={()=>setMeasured(true)}
-      title="Measure the current text, including wrapped lines">Measured</button>
+    <button type="button" aria-pressed={!measured} onClick={()=>setMeasured(false)}>Estimated</button>
+    <button type="button" aria-pressed={measured} onClick={()=>setMeasured(true)}>Measured</button>
   </div>
 }
 
-type PairProps=Preview&{kind:Sample,opacity?:number,show?:boolean,inspect?:boolean,loading?:boolean}
-function Pair({kind,measured,opacity=1,show=false,inspect=false,loading=false}:PairProps){
+type PairProps=Preview&{kind:Sample,show?:boolean,inspect?:boolean,loading?:boolean}
+function Pair({kind,measured,show=false,inspect=false,loading=false}:PairProps){
   const live=measured||(livePreview&&basis)
-  const root=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
-  const [stats,update]=useState('')
-  useLayoutEffect(()=>{
-    if(!inspect)return
-    const real=root.current!,placeholder=ghost.current!
-    function read(){
-      const delta=Math.abs(real.getBoundingClientRect().height-placeholder.getBoundingClientRect().height)
-      const count=Array.from(placeholder.querySelectorAll('.bone')).filter(el=>el.getBoundingClientRect().width>0).length
-      update(count+' shapes · '+Number(delta.toFixed(1))+' px height difference')
-    }
-    const ro=new ResizeObserver(read)
-    ro.observe(real);ro.observe(placeholder)
-    const mo=new MutationObserver(read)
-    mo.observe(placeholder,{childList:true,subtree:true,attributes:true})
-    read()
-    return ()=>{ro.disconnect();mo.disconnect()}
-  },[inspect])
+  const root=useRef<HTMLDivElement>(null)
   // Only explicitly opted-in, local actions can stay operable during preview.
   // Keep their original nodes and handlers, and make every other branch inert.
   useLayoutEffect(()=>{
@@ -73,19 +54,16 @@ function Pair({kind,measured,opacity=1,show=false,inspect=false,loading=false}:P
   const content=<Example kind={kind} long={long}/>
   const placeholder=live?<AutoSilhouette measured={measured} source={root} lastLine={lastLine}/>:
     <TemplateSilhouette kind={kind} lastLine={lastLine}/>
-  return <>
-    <div className={'pair'+(inspect?' overlay':'')} data-sample={kind}>
-      <div ref={root} className="sample actual" aria-busy={loading||undefined} inert={inspect} aria-label={kind}>{content}</div>
-      <div ref={ghost} className="sample ghost" aria-hidden="true" inert style={{opacity:show?0:opacity}}>
-        {placeholder}
-      </div>
-      {pinned&&!inspect&&<div style={{visibility:loading?"visible":"hidden"}} className="sample ghost in-place" aria-hidden="true" inert>
-        {placeholder}
-      </div>}
-      {show&&<div className="sample reveal" aria-hidden="true" inert>{content}</div>}
+  return <div className={'pair'+(inspect?' overlay':'')} data-sample={kind}>
+    <div ref={root} className="sample actual" aria-busy={loading||undefined} inert={inspect} aria-label={kind}>{content}</div>
+    <div className="sample ghost" aria-hidden="true" inert style={{opacity:show?0:undefined}}>
+      {placeholder}
     </div>
-    {inspect&&<div className="stats">{stats}</div>}
-  </>
+    {pinned&&!inspect&&<div style={{visibility:loading?"visible":"hidden"}} className="sample ghost in-place" aria-hidden="true" inert>
+      {placeholder}
+    </div>}
+    {show&&<div className="sample reveal" aria-hidden="true" inert>{content}</div>}
+  </div>
 }
 
 const anchor=(kind:Sample)=>kind.toLowerCase().replaceAll(' ','-')
@@ -130,7 +108,8 @@ function Contents(){
   </nav>
 }
 
-function Stage({kind,open,measured,loading}:Preview&{loading:boolean,kind:Sample,open:()=>void}){
+function Stage({kind,measured,loading}:Preview&{loading:boolean,kind:Sample}){
+  const [inspecting,setInspecting]=useState(false)
   const [show,setShow]=useState(false)
   const timer=useRef(0)
   useEffect(()=>()=>clearTimeout(timer.current),[])
@@ -139,61 +118,103 @@ function Stage({kind,open,measured,loading}:Preview&{loading:boolean,kind:Sample
     setShow(true)
     timer.current=window.setTimeout(()=>setShow(false),1450)
   }
-  return <article className="stage" id={anchor(kind)}>
-    <header className="section-head">
-      <h2><a href={'#'+anchor(kind)}>{kind}</a></h2>
-      <div className="actions">
-        <Button size="sm" className="lab-control preview-trigger" variant="ghost" onClick={replay} title="Preview loading transition" aria-label={'Reveal '+kind}>
-          <ArrowClockwiseIcon size={16}/><span className="action-text">Preview</span>
-        </Button>
-        <Button size="sm" variant="ghost" className="lab-control icon-only inspect" onClick={open} title="Expand" aria-label={'Inspect '+kind}>
-          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8.5 2.5h5v5m-11 1v5h5"/>
-          </svg>
-        </Button>
-      </div>
-    </header>
-    <Pair measured={measured} kind={kind} show={show} loading={loading}/>
-  </article>
+  return <>
+    <article className="stage" id={anchor(kind)}>
+      <header className="section-head">
+        <h2><a href={'#'+anchor(kind)}>{kind}</a></h2>
+        <div className="actions">
+          <Button size="sm" className="lab-control preview-trigger" variant="ghost" onClick={replay} title="Preview loading transition" aria-label={'Reveal '+kind}>
+            <ArrowClockwiseIcon size={16}/><span className="action-text">Preview</span>
+          </Button>
+          <Button size="sm" variant="ghost" className="lab-control icon-only inspect" onClick={()=>setInspecting(true)} title="Expand" aria-label={'Inspect '+kind}>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.5 2.5h5v5m-11 1v5h5"/>
+            </svg>
+          </Button>
+        </div>
+      </header>
+      <Pair measured={measured} kind={kind} show={show} loading={loading}/>
+    </article>
+    {inspecting&&<Inspector initialMeasured={measured} kind={kind} close={()=>setInspecting(false)}/>}
+  </>
 }
+
+const InspectionPair=memo(Pair)
 
 function Inspector({kind,close,initialMeasured}:{initialMeasured:boolean,kind:Sample,close:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
-  const [opacity,blend]=useState(55)
   const [measured,setMeasured]=useState(initialMeasured)
   const [width,resize]=useState(304)
   const [max,setMax]=useState(460)
+  const drag=useRef<{id:number,x:number,width:number}|null>(null)
+  const [dragging,setDragging]=useState(false)
+  const min=Math.min(220,max)
+  const current=Math.min(width,max)
+  const setWidth=(value:number)=>resize(Math.max(min,Math.min(max,Math.round(value))))
+  function dragEdge(id:number,x:number,sign:number){
+    const start=drag.current
+    if(start?.id===id)setWidth(start.width+2*sign*(x-start.x))
+  }
+  function stopDrag(id:number){
+    if(drag.current?.id!==id)return
+    drag.current=null
+    setDragging(false)
+  }
   useLayoutEffect(()=>{
     const el=dialog.current!
     el.showModal()
-    const sync=()=>setMax(Math.min(460,el.querySelector('.viewport')!.clientWidth-24))
+    const viewport=el.querySelector('.viewport')!
+    const sync=()=>setMax(Math.min(460,viewport.clientWidth-32))
     sync()
-    const ro=new ResizeObserver(sync);ro.observe(el)
+    const ro=new ResizeObserver(sync);ro.observe(viewport)
     return ()=>{ro.disconnect();el.close()}
   },[])
   return <dialog ref={dialog} aria-labelledby="inspector-name" onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
     <section className="inspector">
-      <div className="row"><h2 className="fill" id="inspector-name">{kind}</h2>
+      <header className="inspector-head">
+        <h2 id="inspector-name">{kind}</h2>
+        <WidthSwitch measured={measured} setMeasured={setMeasured}/>
         <Button size="sm" variant="ghost" className="lab-control icon-only" aria-label="Close inspector" onClick={close}><XIcon size={16}/></Button>
-      </div>
-      <WidthSwitch measured={measured} setMeasured={setMeasured}/>
-      <div className="viewport">
-        <div className="test-width" style={{width:Math.min(width,max)}}>
-          <Pair measured={measured} kind={kind} opacity={opacity/100} inspect/>
+      </header>
+      <div className="viewport" data-dragging={dragging}>
+        <div className="test-width" style={{width:current}}>
+          <InspectionPair measured={measured} kind={kind} inspect/>
+          {(['left','right'] as const).map(side=>{
+            const sign=side==='left'?-1:1
+            return <div key={side} className={'resize-edge '+side} role="separator" tabIndex={0}
+              aria-label={'Resize preview from '+side} aria-orientation="vertical"
+              aria-valuemin={min} aria-valuemax={max} aria-valuenow={current} aria-valuetext={current+' px'}
+              onPointerDown={e=>{
+                if(e.button!==0||drag.current)return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                drag.current={id:e.pointerId,x:e.clientX,width:current}
+                setDragging(true)
+              }}
+              onPointerMove={e=>dragEdge(e.pointerId,e.clientX,sign)}
+              onPointerUp={e=>{dragEdge(e.pointerId,e.clientX,sign);stopDrag(e.pointerId)}}
+              onPointerCancel={e=>stopDrag(e.pointerId)}
+              onLostPointerCapture={e=>stopDrag(e.pointerId)}
+              onKeyDown={e=>{
+                const step=sign*(e.shiftKey?10:1)
+                if(e.key==='Home')setWidth(min)
+                else if(e.key==='End')setWidth(max)
+                else if(e.key==='ArrowLeft')setWidth(current-step)
+                else if(e.key==='ArrowRight')setWidth(current+step)
+                else return
+                e.preventDefault()
+              }}/>
+          })}
         </div>
       </div>
-      <ElasticSlider label="Width" value={Math.min(width,max)} min={Math.min(220,max-1)} max={max} onValueChange={resize} format={v=>v+' px'}/>
-      <ElasticSlider label="Silhouette opacity" value={opacity} onValueChange={blend} format={v=>v+'%'}/>
+      <span className="resize-readout" aria-hidden="true">{current} px</span>
     </section>
   </dialog>
 }
 
 const Examples=memo(function Examples({measured,loading}:Preview&{loading:boolean}){
-  const [selected,select]=useState<Sample>()
   return <section className="examples" aria-label="UI examples">
     {samples.map(kind=><ExampleSession key={kind}>
-      <Stage loading={loading} measured={measured} kind={kind} open={()=>select(kind)}/>
-      {selected===kind&&<Inspector initialMeasured={measured} kind={kind} close={()=>select(undefined)}/>}
+      <Stage loading={loading} measured={measured} kind={kind}/>
     </ExampleSession>)}
   </section>
 })
@@ -423,7 +444,7 @@ function Guide(){
     <section className="chapter" id="grouping">
       <h2><a href="#grouping">Icons &amp; surfaces</a></h2>
       <p>In the <a href="#project-board">project board</a>, the dot and the label describe the same status. One bar starts at the dot and covers the gap. The count can wait.</p>
-      <p>In the <a href="#social-feed">social feed</a>, a post may have photos or replies. Estimated shows only the author and text. Measured follows the loaded record.</p>
+      <p>In the <a href="#social-feed">social feed</a>, the layout reserves two photos. The featured task also has a fixed cover. For optional images, the agent can reserve one area or ask you when the layout is unclear. Measured shows the actual images. Measured follows the loaded record.</p>
       <p>The two actions on the <a href="#blog-post">cover</a> stay clickable in the local preview. Both icons disappear together. Keyboard focus still marks each target.</p>
       <SurfaceDemo/>
       <p>Switch backgrounds to check the same base color against both surfaces. Choose Still in Examples to compare fills without animation. In the <a href="#notification-list">notification list</a>, each badge anchors two lines, so it keeps its own circle.</p>
@@ -473,7 +494,7 @@ function Gallery(){
     <div className="reading-column"><Guide/></div>
     <header id="examples" className="chapter">
       <h2><a href="#examples">Examples</a></h2>
-      <p>Compare {samples.length} interfaces with their loading states. {measured?'Measured uses the text on screen.':'Estimated shows a shared layout before the data arrives. Measured includes optional content.'} Select Preview to reveal the loaded content, or expand a pair to check alignment.</p>
+      <p>Compare {samples.length} interfaces with their loading states. {measured?'Measured uses the text on screen.':'Estimated shows a shared layout before the data arrives. Measured includes optional content.'} Select Preview to reveal the loaded content, or expand a pair and drag either edge to resize the preview.</p>
     </header>
     <div className="tools">
       <WidthSwitch measured={measured} setMeasured={setMeasured}/>

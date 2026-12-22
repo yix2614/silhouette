@@ -30,7 +30,7 @@ Open your app in your coding agent. In Claude Code type `/silhouette`. In Codex 
 - Choose **Apply**, **Refine**, **Keep preview only** or **Undo** in the conversation. Refinements reopen the checked preview. Removing the URL parameter exits preview without applying it.
 - After you approve the preview, the agent confirms file placement unless you already specified it. Follow project conventions, use a sibling file, stay in the original file or use a shared skeletons directory. The agent then connects the real loading state and retests without the preview parameter.
 
-Estimated uses the layout guaranteed before data arrives. A fixed cover keeps its space. Optional attachments, badges and replies wait for confirmation. Measured shows the current record.
+Estimated keeps fixed slots. When optional images are common, it can reserve one shared area before data arrives. Optional badges and replies wait for confirmation. Measured shows the current record.
 
 The agent checks alternate records, compares Still colors across themes and tests action groups and preview state. It fixes issues and repeats the checks, then reports which design tokens it reused or which local colors it added.
 
@@ -63,7 +63,7 @@ Import `yix2614/silhouette` into Vercel. Use the repository root, the Vite prese
 
 ## 加载前能知道什么
 
-[通知列表](http://127.0.0.1:47120/#notification-list) 默认展示预生成的骨架。点展开图标，拖动宽度和透明度查看对齐情况。左侧始终渲染真实组件，方便对照。
+[通知列表](http://127.0.0.1:47120/#notification-list) 默认展示预生成的骨架。展开后骨架以固定 55% 不透明度叠加在原界面上。拖动预览的左边或右边即可居中缩放宽度，拖动时显示像素值。聚焦任一侧后用方向键微调，按住 Shift 每次调 10px，Home / End 切到最小或最大宽度。切换 Estimated / Measured 时保留宽度。
 
 开发测试保留以下直达链接，日常预览无需额外选择布局来源。
 
@@ -82,7 +82,7 @@ Import `yix2614/silhouette` into Vercel. Use the repository root, the Vite prese
 
 如果两次测量中元素宽度随文字变化、对齐点稳定、没有改变高度或移动父级和相邻元素，就用两次宽度的均值，并限制向相邻元素扩展的距离。带底色的标签保留内边距，整体画一个形状。换行、影响邻居或无法确定对齐方式时保留原样例布局。合成文案只用于试探布局，无法代表真实用户的长度分布。空列表或尚未挂载的分支仍需要在开发时展示一次。
 
-运行时 TemplateSilhouette 只接收示例名与宽度设置，监听自身宽度，在结构一致的样本之间插值。切换长文案不会重测模板。左侧真实内容、叠加检查的统计和现场扫描都属于实验界面。接入首屏只需渲染 TemplateSilhouette，数据返回后再挂载实际组件。当前模板按示例名打包在一起，应用较大时应按路由分包。
+运行时 TemplateSilhouette 只接收示例名与宽度设置，监听自身宽度，在结构一致的样本之间插值。切换长文案不会重测模板。左侧真实内容、叠加预览和现场扫描都属于实验界面。接入首屏只需渲染 TemplateSilhouette，数据返回后再挂载实际组件。当前模板按示例名打包在一起，应用较大时应按路由分包。
 
 未知的行数、列表项数和字体变化仍会造成高度差。若某一行产品上允许截断，可在真实界面和模板共享行数上限。允许自由换行时，应按排版约束和独立的加载预算设定行数。当前仅用本地示例，没有采集用户数据或线上分布。复杂嵌套、绝对定位、自绘图形和有意重叠的图层仍需检查。
 
@@ -125,11 +125,15 @@ Import `yix2614/silhouette` into Vercel. Use the repository root, the Vite prese
 
 ### Estimated 如何处理未知结构
 
-加载前检查组件的渲染条件、数据契约和已就绪的信息。同类记录共用一个基础布局，只有预先确认存在的可选槽位才参与测量。条数和行数由布局预算决定。示例里同一条动态可以带两张图，也可以带展开的回复，两种情况的 Estimated 都只展示署名与正文。Measured 可用来查看实际差异。
+加载前检查组件的渲染条件、数据契约和已就绪的信息。同类记录共用一个基础布局，可选媒体可以预留一个通用区域。条数和行数由布局预算决定。可选图片优先看已知的媒体信息，再看同场景的可靠历史统计。建议带图率 ≥ 80% 留一块，≤ 20% 省略，其余情况按用途判断，不确定时询问用户。本仓库没有生产统计。用户明确指定动态保留两个固定图片槽位，置顶任务保留封面，普通任务不预留。两者优先于带图率估算，换一组记录也保持该版式。Measured 可用来查看实际差异。
+
+先看每次循环渲染的是一条记录还是一组固定槽位。固定组保留各自的起止边、媒体和间距。若对齐方向取决于未返回的字段，使用公共区域占位，避免全部靠向同一侧或机械交替。替换数据后，除了对比骨架是否稳定，还要核对已知结构是否完整。
 
 生成时先检查宿主设计系统。演示站的 `--bone` 在浅色使用 `--gray-200`（#dededd），深色使用页面的 `--border-interactive`（#505050）。同背景下所有占位同色。找不到合适的颜色时，在已有样式内定义局部变量。交付时说明复用或自建的原因、变量和实际值。
 
 生成后自动换数据并核对模板，在 Still 下检查计算样式和截图像素，检查同组图标、点击区域及切换后的布局和状态。发现问题后修复并重跑。运行 `npm test` 时默认使用本地 47120 端口。若该端口运行生产预览，另起开发服务并用 `SILHOUETTE_PREVIEW_URL=http://127.0.0.1:47122 npm test` 同时验证仅开发可用的浮动栏。
+
+演示中的作者使用原头像，其他成员使用 [Untitled UI Avatars](https://www.untitledui.com/avatars) 的 [Olivia Rhye](https://untitledui.com/images/avatars/olivia-rhye) 和 [Phoenix Baker](https://untitledui.com/images/avatars/phoenix-baker) 照片，随站点打包。封面和动态配图由本地渐变生成。
 
 ### 13 个案例的审阅结果
 
@@ -138,12 +142,12 @@ Import `yix2614/silhouette` into Vercel. Use the repository root, the Vite prese
 | [Blog post](http://127.0.0.1:47120/#blog-post) | 固定封面与两行署名。原地预览统一隐藏封面上的两个图标，保留点击、键盘和状态 | 署名加入独立操作 |
 | [Notification list](http://127.0.0.1:47120/#notification-list) | 保留圆形、标题和摘要。省略时间与临时悬停背景 | 时间成为主要比较列 |
 | [Order summary](http://127.0.0.1:47120/#order-summary) | 省略件数，商品价和总价各自右对齐。两种配送费和总价各自保留，方便比较 | 订单出现多件商品或逐项折扣 |
-| [Project board](http://127.0.0.1:47120/#project-board) | 两张基础任务卡共用标题结构。未知封面、标签、日期和负责人不占位 | 编号成为查询主键，或完成按钮移入独立选择列 |
+| [Project board](http://127.0.0.1:47120/#project-board) | 每张任务卡固定保留标签、标题和日期与负责人所在的底行。置顶卡固定保留封面，紧凑卡无封面 | 编号成为查询主键，或完成按钮移入独立选择列 |
 | [Team access](http://127.0.0.1:47120/#team-access) | 三行成员共用头像、双行身份和角色列，不猜测哪一行可编辑 | 图标本身成为操作 |
 | [Product card](http://127.0.0.1:47120/#product-card) | 价格和购买按钮保持独立。标题不占价格区域 | 价格移入购买按钮 |
 | [Profile](http://127.0.0.1:47120/#profile) | 关注与粉丝数共用一条。头像、关注按钮、简介保持独立 | 统计变成独立链接或对比列 |
-| [Social feed](http://127.0.0.1:47120/#social-feed) | 保留署名和正文，附件、互动、徽标、回复及展开态不占位 | 互动区扩展成多按钮工具栏 |
-| [Chat thread](http://127.0.0.1:47120/#chat-thread) | 保留会话头，三条同向的中性占位，不猜测消息方向或发送者头像 | 副标题承担在线或输入状态 |
+| [Social feed](http://127.0.0.1:47120/#social-feed) | 保留署名、两行正文、固定双图和互动栏，徽标、回复及展开态不占位 | 双图变成可选附件，或互动区扩展成多按钮工具栏 |
+| [Chat thread](http://127.0.0.1:47120/#chat-thread) | 保留会话头，按两组完整对话预留空间。每组固定为左侧头像和气泡、右侧回复，正文统一估宽 | 自由消息流若加载前未知方向或头像，不按奇偶行猜测 |
 | [Dashboard](http://127.0.0.1:47120/#dashboard) | 同级指标的标签和数值分别等宽。省略静态日期，保留图表外框和右对齐的城市数值列 | 时间范围可选择或要比较多个时间段 |
 | [Settings](http://127.0.0.1:47120/#settings) | 标题和说明各自等宽，每行保留开关位置 | 某项没有说明或变成分组标题 |
 | [Product grid](http://127.0.0.1:47120/#product-grid) | 商品名和价格各占一行，统一单行宽度比例，避免短名称造成零散小块 | 价格区新增折扣和原价 |

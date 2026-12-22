@@ -6,9 +6,10 @@ import {LockSimpleIcon} from '@phosphor-icons/react/dist/icons/LockSimple'
 import {CalendarBlankIcon} from '@phosphor-icons/react/dist/icons/CalendarBlank'
 import {TruckIcon} from '@phosphor-icons/react/dist/icons/Truck'
 import {Radio} from './radio'
+import {banner} from './gradients'
 import author from './assets/yi-xiang-avatar.jpg'
-import water from './assets/water-diagonal-hd.webp'
-import light from './assets/glass-light.webp'
+import mina from './assets/mina.jpg'
+import leo from './assets/leo.jpg'
 
 export function OrderSummary({long}:{long:boolean}){
   const [express,toggle]=useExampleValue('express')
@@ -41,27 +42,32 @@ export function OrderSummary({long}:{long:boolean}){
 
 export function ProjectBoard({long}:{long:boolean}){
   const [done,setDone]=useExampleValue('done')
+  // The lane reserves a featured card with a cover, followed by compact tasks.
+  const tasks=[
+    {featured:true,title:basis?'Title':alternate?'Review the prototype':'Cover photography'},
+    ...(!basis&&alternate?[]:[{featured:false,title:basis?'Task':'Review the prototype'}])
+  ]
   return <section className="lane">
     <header className="row"><i className="lane-dot" aria-hidden/><h3>In progress</h3>
       <span className="sub">{done.filter(v=>!v).length}</span></header>
     <ol className="tickets">
-      {(basis?slots(2):alternate?['Review the prototype']:['Cover photography','Review the prototype']).map((title,i)=><li key={title}>
+      {tasks.map(({title,featured},i)=><li key={title}>
         <article className="ticket">
-          {!basis&&!alternate&&i===0&&<div className="banner"><img src={water} alt="Motion study of trees"/></div>}
+          {featured&&<div className="banner"><img src={banner} alt="Soft blue gradient"/></div>}
           <div className="ticket-content">
-            {!basis&&<div className="row tags"><span className={i?'tag mint':'tag violet'}>{i?(long?'Product design':'Product'):(long?'Art direction':'Editorial')}</span>
+            <div className="row tags"><span className={i?'tag mint':'tag violet'}>{basis?'Label':i?(long?'Product design':'Product'):(long?'Art direction':'Editorial')}</span>
               <span className="sub">ST–{i?83:72}</span>
-            </div>}
+            </div>
             <div className="task-line row">
               <button aria-label={'Complete '+title} aria-pressed={done[i]} onClick={()=>setDone(done.map((v,j)=>j===i?!v:v))}>
                 {done[i]&&<CheckIcon weight="bold" size={11}/>}
               </button>
               <span className="fill medium">{long?title+(i?' for next week’s user sessions':' for the summer field guide'):title}</span>
             </div>
-            {!basis&&<footer className="row due">
-              <CalendarBlankIcon size={14}/><time className="fill sub">{i?'Jun 20':'Jun 18'}</time>
-              <div className="avatar"><img src={i?light:author} alt=""/></div>
-            </footer>}
+            <footer className="row due">
+              <CalendarBlankIcon size={14}/><time className="fill sub">{basis?'Date':i?'Jun 20':'Jun 18'}</time>
+              <div className="avatar"><img src={i?mina:author} alt=""/></div>
+            </footer>
           </div>
         </article>
       </li>)}
@@ -79,7 +85,7 @@ export function TeamAccess({long}:{long:boolean}){
       <div className="members">
         {(basis?slots(3):alternate?['Leo Park','Mina Lee']:['Yi Xiang','Mina Lee','Leo Park']).map((name,i)=><div className="member" key={name}>
           <div className="row">
-            <div className="avatar"><img src={[author,light,water][i]} alt=""/></div>
+            <div className="avatar"><img src={(alternate?[leo,mina]:[author,mina,leo])[i]} alt=""/></div>
             <div className="details fill"><span className="medium">{name}</span>
               <span className="sub">{long?['Creative direction','Editorial design','Product photography'][i]:['Design','Editorial','Photo'][i]}</span>
             </div>

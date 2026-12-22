@@ -1,3 +1,4 @@
+import {Fragment} from 'react'
 import {useExampleValue,basis,alternate,slots} from './example-state'
 import {BookmarkSimpleIcon} from '@phosphor-icons/react/dist/icons/BookmarkSimple'
 import {HeartIcon} from '@phosphor-icons/react/dist/icons/Heart'
@@ -11,10 +12,10 @@ import {UserPlusIcon} from '@phosphor-icons/react/dist/icons/UserPlus'
 import {OrderSummary,ProjectBoard,TeamAccess} from './nested'
 import {Radio} from './radio'
 import {Button} from './arc/button/button'
+import {daylight,dusk,cover,tide,drift} from './gradients'
 import author from './assets/yi-xiang-avatar.jpg'
-import stop from './assets/stop-sign.jpg'
-import water from './assets/water-diagonal-hd.webp'
-import light from './assets/glass-light.webp'
+import mina from './assets/mina.jpg'
+import leo from './assets/leo.jpg'
 
 export const samples=['Blog post','Notification list','Order summary','Project board','Team access','Product card','Profile','Social feed','Chat thread','Dashboard','Settings','Product grid','Article'] as const
 export type Sample=typeof samples[number]
@@ -37,7 +38,7 @@ function Post({long,article}:{long:boolean,article:boolean}){
   const [liked,like]=useExampleValue('liked')
   return <article className={article?"story":"panel"}>
     <div className="hero">
-      <img src={article?light:stop} alt={article?'Light filtered through glass':'A red stop sign against the blue sky'}/>
+      <img src={article?dusk:daylight} alt="A soft arc of light against deep blue"/>
       <div className="media-actions" data-preview-actions="" role="group" aria-label="Article actions">
       <button aria-label="Save article" aria-pressed={saved} className="bookmark" onClick={()=>save(!saved)}>
         <BookmarkSimpleIcon size={17} weight={saved?'fill':'regular'}/>
@@ -50,11 +51,11 @@ function Post({long,article}:{long:boolean,article:boolean}){
     <div className={article?"body article":"body"}>
       <h3 className="headline">
         {basis?'Title':article?(long?'What light leaves behind at the end of the day':'In the afternoon light'):
-          (long?'How an octagon catches our attention':'The shape of a pause')}
+          (long?'A quiet moment between two colors':'The shape of a pause')}
       </h3>
       {article&&<Byline/>}
       <span className="sub copy" style={basis?{whiteSpace:'pre-line'}:undefined}>
-        {basis?'Line\nLine':article?'At four, the light crosses the table. By five it’s on the wall, shaped by the glass.':'How a single red octagon tells a story without saying a word.'}
+        {basis?'Line\nLine':article?'At four, the light crosses the table. By five it’s on the wall, shaped by the glass.':'How a shift from blue to white gives the eye a place to rest.'}
       </span>
       {article?!basis&&!alternate&&<span className="quote">“The light makes a room feel different every hour.”</span>:<Byline/>}
     </div>
@@ -80,26 +81,40 @@ function Social({long}:{long:boolean}){
   const [liked,like]=useExampleValue('liked')
   return <div className="panel body post">
     <Byline social/>
-    <span className="copy">{basis?'Line':alternate?'A different journey.':long?'The train took the long way past the river. I left the shutter open a little longer this time.':'From the train window, with the shutter set to 1/8s.'}</span>
-    {!basis&&!alternate&&<div className="diptych"><div><img src={water} alt="Trees in motion"/></div><div><img src={light} alt="Afternoon glare"/></div></div>}
+    <span className="copy" style={basis?{whiteSpace:'pre-line'}:undefined}>{basis?'Line\nLine':alternate?'A different journey.':long?'The train took the long way past the river. I left the shutter open a little longer this time.':'From the train window, with the shutter set to 1/8s.'}</span>
+    <div className="diptych">
+      <div><img src={alternate?drift:tide} alt="Blue light study, left panel"/></div>
+      <div><img src={alternate?tide:drift} alt="Blue light study, right panel"/></div>
+    </div>
     {!basis&&alternate&&<details open><summary>Replies</summary><div className="row"><CheckIcon aria-label="Verified"/>A nested reply</div></details>}
-    {!basis&&<div className="row likes">
+    <div className="row likes">
       <div className="faces">
-        {[author,stop,water].map(src=><div key={src} className="face"><img src={src} alt=""/></div>)}</div>
-      <span className="sub fill">{liked?'93 likes':'92 likes'}</span>
+        {[author,mina,leo].map(src=><div key={src} className="face"><img src={src} alt=""/></div>)}</div>
+      <span className="sub fill">{basis?'Count':liked?'93 likes':'92 likes'}</span>
       <div className="heart"><button onClick={()=>like(!liked)} aria-pressed={liked} aria-label="Like post">
         <HeartIcon size={20} weight={liked?'fill':'regular'}/></button></div>
-    </div>}
+    </div>
   </div>
 }
 
 function Chat({long}:{long:boolean}){
+  // This demo shows complete exchanges. Budget two exchanges while loading,
+  // regardless of how many the response contains or how long the copy is.
+  const exchanges=basis?slots(2).map(()=>({incoming:'Line',reply:'Line'})):
+    alternate?[{incoming:'A different message',reply:'Two replies'}]:[
+      {incoming:'Still at the studio?',reply:long?'Just leaving. I’ll pick up the prints on my way over.':'Just leaving now!'},
+      {incoming:'I found the blue one.',reply:'Bring it along.'}
+    ]
   return <div className="body chat"><Byline social/>
-    {(basis?slots(3):alternate?['A different message','Two replies']:['Still at the studio?',long?'Just leaving. I’ll pick up the prints on my way over.':'Just leaving now!', 'I found the blue one.', 'Bring it along.']).map((t,i)=>
-      <div className={basis?'row message':'row message m'+i} key={i}>
-        {!basis&&i%2===0&&<div className="avatar"><img src={author} alt=""/></div>}
-        <span className="bubble">{t}</span>
-      </div>)}
+    {exchanges.map(({incoming,reply},i)=><Fragment key={i}>
+      <div className="row message">
+        <div className="avatar"><img src={author} alt=""/></div>
+        <span className="bubble">{incoming}</span>
+      </div>
+      <div className="row message outgoing">
+        <span className="bubble">{reply}</span>
+      </div>
+    </Fragment>)}
   </div>
 }
 
@@ -174,7 +189,7 @@ function Notifications({long}:{long:boolean}){
 function Profile({long}:{long:boolean}){
   const [following,follow]=useExampleValue('following')
   return <article className="panel profile">
-    <div className="cover"><img src={water} alt="Trees seen from a moving train"/></div>
+    <div className="cover"><img src={cover} alt=""/></div>
     <div className="body">
       <div className="row identity">
         <div className="portrait"><img src={author} alt=""/></div>

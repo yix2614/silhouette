@@ -11,7 +11,7 @@
   {"selector":".body > h3.headline","action":"width","source":"ugc","ratio":0.6,"reason":"The story title anchors the text beneath the cover."},
   {"selector":".story .body > .copy, .panel > .body > .copy, .post > .copy","action":"width","source":"ugc","ratio":0.6,"reason":"Reserve a reading block for the post text."},
   {"selector":".story .quote","action":"width","source":"ugc","ratio":0.6,"reason":"The quotation starts a separate passage below the body."},
-  {"selector":".chat .message > .bubble","action":"width","source":"ugc","ratio":0.6,"maxEm":14,"reason":"Use neutral message slots before the sender and direction are known. Only measured rows follow the sender."},
+  {"selector":".chat .message > .bubble","action":"width","source":"ugc","ratio":0.6,"maxEm":14,"reason":"Each complete exchange has an incoming message with an avatar and an end-aligned reply. Estimate the copy within those fixed slots.","reviewIf":"A free-form stream can arrive without a known sender, avatar or reply."},
   {"selector":".byline .fill > .sub","rowSlot":"parent","action":"inline","source":"data","count":3,"ratio":0.4,"maxEm":6,
     "reason":"Keep the second line below the name. Only its adjacent metadata shares a bar.",
     "reviewIf":"An item becomes independently actionable."},

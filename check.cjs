@@ -6,13 +6,57 @@ const plan=require('./tools/validate-plan.cjs')
 const base=process.env.SILHOUETTE_TEST_URL||'http://127.0.0.1:47120'
 const out=require('node:path').join(require('node:os').tmpdir(),'check-silhouette-47120')+'/'
 fs.mkdirSync(out,{recursive:true})
+async function auditMedia(page){
+  const svgs=Object.fromEntries(fs.readdirSync('public/prebuilt').filter(n=>n.endsWith('.svg')).map(n=>[n.slice(0,-4),fs.readFileSync('public/prebuilt/'+n,'utf8')]))
+  for(const mode of ['estimated','measured']){
+    await page.goto(base+'/?animation=still&width='+mode)
+    await page.addStyleTag({content:'.stage .pair{width:calc(608px + var(--space-6))!important}'})
+    await page.waitForSelector('#article .ghost .bone')
+    const report=await page.evaluate(async({mode,svgs})=>{
+      await document.fonts.ready
+      await Promise.all(Array.from(document.images,i=>i.decode()))
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      const missing=[]
+      let total=0
+      for(const stage of document.querySelectorAll('.stage')){
+        const ui=stage.querySelector('.actual'), ghost=stage.querySelector('.ghost')
+        const relative=(el,root)=>{
+          const b=el.getBoundingClientRect(),r=root.getBoundingClientRect()
+          return [b.left-r.left,b.top-r.top,b.width,b.height]
+        }
+        const sources={[mode]:Array.from(ghost.querySelectorAll('.bone:not(.text)'),b=>relative(b,ghost))}
+        if(mode==='estimated'){
+          const svg=new DOMParser().parseFromString(svgs[stage.id],'image/svg+xml')
+          sources.svg=Array.from(svg.querySelectorAll('rect'),el=>['x','y','width','height'].map(k=>Number(el.getAttribute(k))))
+        }
+        for(const media of ui.querySelectorAll('img,.product-art,.badge')){
+          total++
+          const expected=relative(media,ui)
+          for(const [type,rects] of Object.entries(sources)){
+            const idx=rects.findIndex(box=>box.every((v,i)=>Math.abs(v-expected[i])<.65))
+            if(idx<0)missing.push([type,stage.id,media.parentElement.className,expected])
+            else rects.splice(idx,1)
+          }
+        }
+      }
+      return {total,missing}
+    },{mode,svgs})
+    console.log('Normal UI media',mode,report.total,JSON.stringify(report.missing))
+    if(report.missing.length)throw Error('Missing or misaligned media '+JSON.stringify(report.missing))
+  }
+}
+
 async function reviewLoading(browser){
   const page=await browser.newPage({viewport:{width:1280,height:1100}})
   page.setDefaultTimeout(7000)
   async function inspect(query){
     await page.goto(base+'/?animation=still'+query)
     await page.waitForFunction(()=>document.querySelectorAll('main[data-motion=Still] .stage .ghost .bone').length>60)
-    await page.evaluate(()=>document.fonts.ready)
+    // Font completion queues a layout capture on the next animation frame.
+    await page.evaluate(async()=>{
+      await document.fonts.ready
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    })
     return page.locator('.stage').evaluateAll(stages=>stages.map(stage=>{
       const root=stage.querySelector('.ghost'),r=root.getBoundingClientRect()
       return [stage.id,r.height,...[...root.querySelectorAll('.measured-part')].map(el=>{
@@ -21,15 +65,71 @@ async function reviewLoading(browser){
       })]
     }))
   }
+  // Check against the normal render, independently of the sampling tree.
+  // Unknown content above the footer changes its top, not its bottom inset.
+  async function checkPost(){
+    await page.locator('#social-feed .pair').evaluate(pair=>{
+      const ui=pair.querySelector('.actual'), sk=pair.querySelector('.ghost')
+      const card=ui.getBoundingClientRect(), frame=sk.getBoundingClientRect()
+      const copy=ui.querySelector('.copy').getBoundingClientRect()
+      const lines=[...sk.querySelectorAll('.bone.text')].map(n=>n.getBoundingClientRect())
+      const [,,body,tail,count]=lines
+      if(lines.length!==5||Math.abs(body.width-copy.width)>.5||
+        Math.abs(tail.width-copy.width*.4)>.5||tail.top<body.bottom)
+        throw Error('Post paragraph budget lost')
+      const faces=[...ui.querySelectorAll('.likes .face')]
+      const stack=[...sk.querySelectorAll('.stack-item')]
+      if(!faces.length||stack.length!==faces.length)throw Error('Missing reaction group')
+      faces.forEach((face,i)=>{
+        const a=face.getBoundingClientRect(), b=stack[i].getBoundingClientRect()
+        if(Math.abs(card.bottom-a.bottom-frame.bottom+b.bottom)>.5||
+           Math.abs(a.left-card.left-b.left+frame.left)>.5||count.left<b.right||
+           Math.abs(count.top+count.height/2-b.top-b.height/2)>.5||b.top<tail.bottom)
+          throw Error('Reaction row misaligned')
+      })
+      const tiles=[...sk.querySelectorAll('.bone.box')].map(n=>n.getBoundingClientRect()).filter(b=>b.top>tail.bottom)
+      const photos=[...ui.querySelectorAll('.diptych img')]
+      if(photos.length!==2||tiles.length!==2)throw Error('Missing fixed media slots')
+      photos.forEach((img,i)=>{
+        const a=img.getBoundingClientRect(), b=tiles[i]
+        if(Math.abs(a.left-card.left-b.left+frame.left)>.5||Math.abs(a.width-b.width)>.5||
+           Math.abs(a.height-b.height)>.5||b.bottom>=stack[0].getBoundingClientRect().top)
+          throw Error('Misaligned media slot')
+      })
+    })
+  }
+  await auditMedia(page)
   const first=await inspect('')
+  await checkPost()
   if(first.length!==13||!await page.locator('#social-feed .actual .diptych').count())throw Error('Missing original fixtures')
+  // Check the stable layout against its expected anchors, independently of
+  // the loaded example. Matching two equally wrong renderings is not enough.
+  const exchangeLayout=await page.locator('#chat-thread .ghost').evaluate(root=>{
+    const bounds=root.getBoundingClientRect()
+    const shapes=[...root.querySelectorAll('.bone.box')].map(el=>el.getBoundingClientRect())
+    const bubbles=shapes.filter(b=>b.width>40)
+    const portraits=shapes.filter(b=>b.width===24)
+    if(bubbles.length!==4||portraits.length!==2)return false
+    return portraits.every((avatar,i)=>{
+      const [start,end]=bubbles.slice(2*i,2*i+2)
+      return Math.abs(avatar.left-bounds.left)<.5&&Math.abs(avatar.bottom-start.bottom)<.5&&
+        Math.abs(start.left-avatar.right-8)<.5&&Math.abs(end.right-bounds.right)<.5&&
+        end.top>start.bottom
+    })
+  })
+  if(!exchangeLayout)throw Error('Lost fixed exchange anchors')
   const second=await inspect('&fixture=alternate&text=long')
+  await checkPost()
+  if(await page.locator('#project-board .actual .banner').count()!==1||
+    await page.locator('#project-board .ghost .bone.box').evaluateAll(nodes=>nodes.filter(el=>el.offsetWidth>100).length)!==1)
+    throw Error('Featured task must retain exactly one cover after data changes')
   if(!await page.locator('#social-feed .actual details[open] svg').count()||await page.locator('#notification-list .actual .update').count()!==3)throw Error('Alternate fixture not active')
+  if(await page.locator('#chat-thread .actual .message').count()!==2)throw Error('Expected a shorter conversation')
   if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Estimated changed with fixture')
   const contract='&source=live&structure=base'
   const reference=await inspect(contract)
   if(JSON.stringify(reference)!==JSON.stringify(await inspect(contract+'&fixture=alternate&text=long')))throw Error('Sample changed build inputs')
-  if(await page.locator('.stage .actual :is(.diptych,details,.banner,.tags,.due,.quote,.likes,.message .avatar)').count())throw Error('Optional branch in contract')
+  if(await page.locator('.stage .actual :is(details,.quote)').count())throw Error('Optional branch in contract')
   await inspect('')
   for(const theme of ['light','dark']){
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme)
@@ -392,7 +492,14 @@ for(const [id,count] of [['order-summary',2],['project-board',3],['team-access',
 }
 const tagSizes=async()=>p.locator('#project-board').evaluate(el=>{
   const tag=el.querySelector('.tag').getBoundingClientRect()
-  if(el.querySelector('.ghost .box'))throw Error('Optional tag or cover leaked')
+  const parts=[...el.querySelectorAll('.ghost .bone')].map(node=>node.getBoundingClientRect())
+  if(parts.length!==10||parts[1].bottom>=parts[2].top)throw Error('Missing featured cover or task rows')
+  for(const start of [2,6]){
+    const [label,title,date,avatar]=parts.slice(start,start+4)
+    if(label.bottom>=title.top||title.bottom>=date.top||date.right>=avatar.left||
+      avatar.width!==22||Math.abs(date.top+date.height/2-avatar.top-avatar.height/2)>.5)
+      throw Error('Task label, title or footer misplaced')
+  }
   return [tag.width,el.querySelector('.ghost').innerHTML]
 })
 const short=await tagSizes()
@@ -400,7 +507,7 @@ await p.goto(base+'/?text=long#project-board')
 await p.waitForSelector('#project-board .template .bone')
 await p.evaluate(()=>document.fonts.ready)
 const longTag=await tagSizes()
-console.log('Changed optional tag, stable task template',short[0],longTag[0])
+console.log('Changed tag text, stable task template',short[0],longTag[0])
 if(Math.abs(short[0]-longTag[0])<5||short[1]!==longTag[1])throw Error('Hug width estimate')
 await p.setViewportSize({width:320,height:740})
 await p.locator('#team-access').screenshot({path:out+'team-mobile.png'})
@@ -502,7 +609,50 @@ await checkRepeatedWidths(false)
 await checkTextLines()
 await p.getByRole('button',{name:'Inspect Blog post'}).click()
 if(await p.locator('dialog input[type=checkbox],dialog .source').count())throw Error('Inspector test controls')
+const inspector=p.locator('dialog')
+const rightEdge=inspector.getByRole('separator',{name:'Resize preview from right'})
+if(await inspector.getByRole('slider').count()!==0||await inspector.getByRole('button',{name:'Split'}).count()||
+   await rightEdge.getAttribute('aria-valuenow')!=='304')throw Error('Unexpected inspector controls')
 await take('inspect')
+async function checkBlend(value){
+  const layers=await inspector.locator('.overlay').evaluate(el=>['actual','ghost'].map(name=>{
+    const style=getComputedStyle(el.querySelector('.'+name))
+    return [style.clipPath,Number(style.opacity)]
+  }))
+  if(layers.some(([clip,alpha],i)=>clip!=='none'||Math.abs(alpha-(i?value:100-value)/100)>.001))
+    throw Error('Wrong overlay blend '+JSON.stringify(layers))
+}
+await checkBlend(55)
+const previewBox=inspector.locator('.test-width')
+const waitWidth=goal=>p.waitForFunction(width=>document.querySelector('dialog .test-width').offsetWidth===width,goal)
+const initialBox=await previewBox.boundingBox()
+for(const side of ['right','left']){
+  const edge=inspector.getByRole('separator',{name:'Resize preview from '+side})
+  const box=await edge.boundingBox()
+  const x=box.x+box.width/2,y=box.y+box.height/2
+  await p.mouse.move(x,y)
+  await p.mouse.down()
+  await p.mouse.move(x+24,y,{steps:4})
+  await inspector.locator('.resize-readout').waitFor({state:'visible'})
+  const goal=side==='right'?352:304
+  await waitWidth(goal)
+  await p.mouse.up()
+  const after=await previewBox.boundingBox()
+  if(after.width!==goal||after.x+after.width/2!==initialBox.x+initialBox.width/2)
+    throw Error('Incorrect centered resize from '+side+JSON.stringify({initialBox,after}))
+}
+await rightEdge.press('End')
+await waitWidth(460)
+await rightEdge.press('Home')
+await waitWidth(220)
+await rightEdge.press('ArrowRight')
+await waitWidth(221)
+for(const mode of ['Measured','Estimated']){
+  await contentButton(mode,'dialog').click()
+  if(await rightEdge.getAttribute('aria-valuenow')!=='221'||
+     await contentButton(mode,'dialog').getAttribute('aria-pressed')!=='true')throw Error('Inspector state lost')
+  await checkBlend(55)
+}
 await p.keyboard.press('Escape')
 await p.getByRole('button',{name:'Switch to dark mode'}).click()
 await take('dark')
@@ -583,7 +733,7 @@ await p.locator('button[aria-label="Reveal Product card"]').click()
 await p.waitForSelector('.reveal')
 await p.waitForSelector('.reveal',{state:'detached'})
 await p.locator('button[aria-label="Inspect Social feed"]').click()
-const widthControl=p.locator('dialog [role=slider]').first()
+const widthControl=p.getByRole('separator',{name:'Resize preview from right'})
 await widthControl.focus()
 await widthControl.press('Home')
 await p.waitForTimeout(200)
@@ -633,12 +783,12 @@ await p.emulateMedia({reducedMotion:'no-preference'})
           }
         }
         if(kind==='Project board'){
-          if(rects.length!==3)failures.push('task structure')
+          if(rects.length!==10)failures.push('task structure')
           const dot=el.querySelector('.lane-dot').getBoundingClientRect()
           if(Math.abs(rects[0].left-r.left-dot.left+actual.left)>.2)failures.push('lane heading offset')
           if(!location.search.includes('text=long')){
             const tasks=el.querySelectorAll('.actual .task-line')
-            for(const [i,row] of tasks.entries())if(Math.abs(row.getBoundingClientRect().left-actual.left-rects[i+1].left+r.left)>.2)
+            for(const [i,row] of tasks.entries())if(Math.abs(row.getBoundingClientRect().left-actual.left-rects[3+4*i].left+r.left)>.2)
               failures.push('task title did not reclaim prefix')
           }
         }
@@ -741,11 +891,14 @@ for(const variant of [40,'static']){
     const measured=variant==='static'
     if(real.querySelector('.chat')){
       const bubbles=shapes.filter(s=>s.matches('.box')&&s.getBoundingClientRect().width>40)
-      if(bubbles.length!==(measured?4:3))throw Error('Missing message')
+      if(bubbles.length!==4||real.querySelectorAll('.message .avatar').length!==2)throw Error('Missing exchange')
+      const avatars=shapes.filter(s=>s.matches('.box')&&s.getBoundingClientRect().width===24)
+      if(avatars.length!==2)throw Error('Missing participant avatars')
       real.querySelectorAll('.bubble').forEach((el,i)=>{
         const a=el.getBoundingClientRect(),b=bubbles[i].getBoundingClientRect()
         const width=measured?a.width:Math.min(.6*el.parentElement.getBoundingClientRect().width,14*parseFloat(getComputedStyle(el).fontSize))
-        const edge=measured&&i%2?'right':'left'
+        const edge=el.parentElement.classList.contains('outgoing')?'right':'left'
+        if(Math.abs(a.top-r.top-b.top+g.top)>.2)throw Error('Misaligned bubble row')
         if(Math.abs(a[edge]-r.left-b[edge]+g.left)>.2||Math.abs(a.height-b.height)>.2||Math.abs(width-b.width)>.2)
           throw Error('Unexpected message dimensions '+[variant,w,i,width,b.width])
       })
