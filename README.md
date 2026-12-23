@@ -66,6 +66,8 @@ For APA or BibTeX, use **Cite this repository** on GitHub or see [CITATION.cff](
 
 The original Silhouette skill, source code, and documentation are available under the [MIT License](LICENSE). You may use, modify, and distribute them commercially. Include the copyright and permission notice when distributing copies or substantial portions. A public credit is optional and does not replace that notice.
 
+The Silhouette name and logo are excluded from the MIT License. All rights reserved.
+
 ## Credits
 
 - Layout inspiration by [Noman](https://x.com/nomandsign) via [glimm](https://glimm.dev/).
