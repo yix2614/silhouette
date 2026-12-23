@@ -51,6 +51,7 @@ async function generate(){
     }).join('\n')
     fs.writeFileSync('public/prebuilt.html',`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/silhouette.svg?v=4">
 <title>Prebuilt silhouettes · Silhouette</title>
 <style>
 ${fs.readFileSync('src/tokens.css','utf8')}

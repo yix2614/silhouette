@@ -1,8 +1,6 @@
-"use client";
-
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity, type MotionStyle } from "motion/react";
-import { motionTokens } from "../lib/motion-tokens";
+import { motionTokens } from "../motion-tokens";
 import styles from "./elastic-slider.module.css";
 
 export interface ElasticSliderMark { value: number; label?: string; }

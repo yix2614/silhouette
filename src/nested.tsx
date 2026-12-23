@@ -6,7 +6,7 @@ import {LockSimpleIcon} from '@phosphor-icons/react/dist/icons/LockSimple'
 import {CalendarBlankIcon} from '@phosphor-icons/react/dist/icons/CalendarBlank'
 import {TruckIcon} from '@phosphor-icons/react/dist/icons/Truck'
 import {Radio} from './radio'
-import {banner} from './gradients'
+import fresh from './assets/fresh.jpg'
 import author from './assets/yi-xiang-avatar.jpg'
 import mina from './assets/mina.jpg'
 import leo from './assets/leo.jpg'
@@ -53,7 +53,7 @@ export function ProjectBoard({long}:{long:boolean}){
     <ol className="tickets">
       {tasks.map(({title,featured},i)=><li key={title}>
         <article className="ticket">
-          {featured&&<div className="banner"><img src={banner} alt="Soft blue gradient"/></div>}
+          {featured&&<div className="banner"><img src={fresh} alt="A forest waterfall flowing over mossy rocks"/></div>}
           <div className="ticket-content">
             <div className="row tags"><span className={i?'tag mint':'tag violet'}>{basis?'Label':i?(long?'Product design':'Product'):(long?'Art direction':'Editorial')}</span>
               <span className="sub">ST–{i?83:72}</span>

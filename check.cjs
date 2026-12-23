@@ -99,7 +99,24 @@ async function reviewLoading(browser){
     })
   }
   await auditMedia(page)
+  // The reading area keeps its two-paragraph budget even if the source
+  // combines both passages. Check the spacing as well as the line widths.
+  async function checkArticle(paragraphs){
+    await page.locator('#article .pair').evaluate((pair,expected)=>{
+      const body=pair.querySelector('.actual .article')
+      if(body.querySelectorAll('.copy').length!==expected)throw Error('Unexpected article fixture')
+      const ghost=pair.querySelector('.ghost')
+      const {width}=ghost.getBoundingClientRect()
+      const lines=[...ghost.querySelectorAll('.bone.text')].map(el=>el.getBoundingClientRect())
+      const bars=lines.slice(3) // heading and two byline rows
+      if(bars.length!==4||bars.some((b,i)=>Math.abs(b.width-width*(i%2?.4:1))>.5))
+        throw Error('Missing article body lines or paragraph tails')
+      const gap=parseFloat(getComputedStyle(body).rowGap)
+      if(bars[2].top-bars[1].bottom<gap-.5)throw Error('Missing paragraph spacing')
+    },paragraphs)
+  }
   const first=await inspect('')
+  await checkArticle(2)
   await checkPost()
   if(first.length!==13||!await page.locator('#social-feed .actual .diptych').count())throw Error('Missing original fixtures')
   // Check the stable layout against its expected anchors, independently of
@@ -119,6 +136,7 @@ async function reviewLoading(browser){
   })
   if(!exchangeLayout)throw Error('Lost fixed exchange anchors')
   const second=await inspect('&fixture=alternate&text=long')
+  await checkArticle(1)
   await checkPost()
   if(await page.locator('#project-board .actual .banner').count()!==1||
     await page.locator('#project-board .ghost .bone.box').evaluateAll(nodes=>nodes.filter(el=>el.offsetWidth>100).length)!==1)
@@ -128,8 +146,9 @@ async function reviewLoading(browser){
   if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Estimated changed with fixture')
   const contract='&source=live&structure=base'
   const reference=await inspect(contract)
+  await checkArticle(2)
   if(JSON.stringify(reference)!==JSON.stringify(await inspect(contract+'&fixture=alternate&text=long')))throw Error('Sample changed build inputs')
-  if(await page.locator('.stage .actual :is(details,.quote)').count())throw Error('Optional branch in contract')
+  if(await page.locator('.stage .actual details').count())throw Error('Optional branch in contract')
   await inspect('')
   for(const theme of ['light','dark']){
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme)
@@ -537,7 +556,10 @@ const resources=[]
 cold.on('request',req=>resources.push(req.url()))
 await cold.goto(base+'/prebuilt.html')
 const exported=await cold.locator('main img').evaluateAll(imgs=>imgs.filter(i=>i.complete&&i.naturalWidth>0).length)
-if(exported!==13||resources.some(url=>!url.endsWith('.svg')&&!url.endsWith('prebuilt.html')))throw Error('Unexpected cold preview: '+resources)
+if(exported!==13||resources.some(url=>{
+  const {pathname,origin}=new URL(url)
+  return origin!==new URL(base).origin || !(pathname.endsWith('.svg') || pathname==='/prebuilt.html')
+}))throw Error('Unexpected cold preview: '+resources)
 console.log('No-JS preview',exported,'SVGs')
 await cold.close()
 await p.setViewportSize({width:1280,height:900})

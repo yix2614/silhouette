@@ -12,7 +12,10 @@ import {UserPlusIcon} from '@phosphor-icons/react/dist/icons/UserPlus'
 import {OrderSummary,ProjectBoard,TeamAccess} from './nested'
 import {Radio} from './radio'
 import {Button} from './arc/button/button'
-import {daylight,dusk,cover,tide,drift} from './gradients'
+import cover from './assets/profile-cover.svg'
+import field from './assets/field.jpg'
+import canal from './assets/canal.jpg'
+import fresh from './assets/fresh.jpg'
 import author from './assets/yi-xiang-avatar.jpg'
 import mina from './assets/mina.jpg'
 import leo from './assets/leo.jpg'
@@ -36,9 +39,14 @@ export function Byline({social=false}){
 function Post({long,article}:{long:boolean,article:boolean}){
   const [saved,save]=useExampleValue('saved')
   const [liked,like]=useExampleValue('liked')
+  const paragraphs = basis
+    ? slots(article ? 2 : 1).map(()=>'Line\nLine')
+    : !article ? ['How a shift from blue to white gives the eye a place to rest.']
+    : alternate ? ['At four, the light crosses the table. By five it’s on the wall, shaped by the glass. The room feels different every hour.']
+    : ['At four, the light crosses the table. By five it’s on the wall, shaped by the glass.', '“The light makes a room feel different every hour.”']
   return <article className={article?"story":"panel"}>
     <div className="hero">
-      <img src={article?dusk:daylight} alt="A soft arc of light against deep blue"/>
+      <img src={article?canal:field} alt={article?'Sunlit reeds along a canal under a cloudy sky':'White clouds over a freshly ploughed field'}/>
       <div className="media-actions" data-preview-actions="" role="group" aria-label="Article actions">
       <button aria-label="Save article" aria-pressed={saved} className="bookmark" onClick={()=>save(!saved)}>
         <BookmarkSimpleIcon size={17} weight={saved?'fill':'regular'}/>
@@ -54,10 +62,9 @@ function Post({long,article}:{long:boolean,article:boolean}){
           (long?'A quiet moment between two colors':'The shape of a pause')}
       </h3>
       {article&&<Byline/>}
-      <span className="sub copy" style={basis?{whiteSpace:'pre-line'}:undefined}>
-        {basis?'Line\nLine':article?'At four, the light crosses the table. By five it’s on the wall, shaped by the glass.':'How a shift from blue to white gives the eye a place to rest.'}
-      </span>
-      {article?!basis&&!alternate&&<span className="quote">“The light makes a room feel different every hour.”</span>:<Byline/>}
+      {paragraphs.map((text,i)=><span key={i} className={i?'copy medium':'copy sub'}
+        style={basis?{whiteSpace:'pre-line'}:undefined}>{text}</span>)}
+      {!article&&<Byline/>}
     </div>
   </article>
 }
@@ -79,12 +86,15 @@ function Product({long}:{long:boolean}){
 
 function Social({long}:{long:boolean}){
   const [liked,like]=useExampleValue('liked')
+  const photos=[
+    {src:field,alt:'A field under a blue sky'},
+    {src:fresh,alt:'A waterfall over mossy rocks'}
+  ]
   return <div className="panel body post">
     <Byline social/>
     <span className="copy" style={basis?{whiteSpace:'pre-line'}:undefined}>{basis?'Line\nLine':alternate?'A different journey.':long?'The train took the long way past the river. I left the shutter open a little longer this time.':'From the train window, with the shutter set to 1/8s.'}</span>
     <div className="diptych">
-      <div><img src={alternate?drift:tide} alt="Blue light study, left panel"/></div>
-      <div><img src={alternate?tide:drift} alt="Blue light study, right panel"/></div>
+      {(alternate?photos.reverse():photos).map(({src,alt})=><div key={src}><img src={src} alt={alt}/></div>)}
     </div>
     {!basis&&alternate&&<details open><summary>Replies</summary><div className="row"><CheckIcon aria-label="Verified"/>A nested reply</div></details>}
     <div className="row likes">

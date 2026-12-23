@@ -5,7 +5,6 @@ import {CheckIcon} from '@phosphor-icons/react/dist/icons/Check'
 import {createRoot} from 'react-dom/client'
 import {memo,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {MotionConfig} from 'motion/react'
-import {RowsIcon} from '@phosphor-icons/react/dist/icons/Rows'
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/icons/ArrowClockwise'
 import {XIcon} from '@phosphor-icons/react/dist/icons/X'
 import {CaretDownIcon} from '@phosphor-icons/react/dist/icons/CaretDown'
@@ -80,6 +79,23 @@ function DesignCredit(){
   </div>
 }
 
+function Brand({href}:{href:string}){
+  return <a className="brand" href={href}>
+    <svg width="24" height="24" viewBox="0 0 80 80" fill="currentColor" aria-hidden="true">
+      <path d="M40 31.5
+        C49 31.5 48 42.8 64 42.8a9.7 9.7 0 0 1 0 19.4
+        C56 62.2 52.3 64.6 48.3 72a9.43 9.43 0 0 1-16.6 0
+        C27.7 64.6 24 62.2 16 62.2a9.7 9.7 0 1 1 8.4-14.55
+        C27.9 53.7 33.5 57 40 57C51 57 51 48.5 40 48.5
+        C31 48.5 32 37.2 16 37.2a9.7 9.7 0 0 1 0-19.4
+        C24 17.8 27.7 15.4 31.7 8a9.43 9.43 0 0 1 16.6 0
+        C52.3 15.4 56 17.8 64 17.8a9.7 9.7 0 1 1-8.4 14.55
+        C52.1 26.3 46.5 23 40 23C29 23 29 31.5 40 31.5Z"/>
+    </svg>
+    Silhouette
+  </a>
+}
+
 function Contents(){
   const [active,setActive]=useState('playground')
   useEffect(()=>{
@@ -101,6 +117,7 @@ function Contents(){
   },[])
 
   return <nav className="contents" aria-label="On this page">
+    <Brand href="#playground"/>
     <div className="index-links">
       {chapters.map(([id,title])=><a key={id} href={'#'+id} aria-current={active===id?'location':undefined}>{title}</a>)}
     </div>
@@ -514,7 +531,7 @@ function App(){
   return <MotionConfig reducedMotion="user">
     <div id="playground" className={design?"shell":"shell lab"}>
       {design&&<header className="site-header">
-        <a className="brand" href="/"><span className="brand-mark"><RowsIcon size={18} weight="fill"/></span>Silhouette</a>
+        <Brand href="/"/>
         <a className="nav-link" href="/">Back to playground</a>
       </header>}
       {!design&&<Contents/>}
